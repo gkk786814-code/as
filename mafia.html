@@ -14,6 +14,7 @@ canvas { display:block; }
 #phaseChip { position:fixed; top:12px; left:50%; transform:translateX(-50%); color:#fff; font-weight:700; font-size:22px; text-align:center;
   background:rgba(30,18,10,.85); border:3px solid #d9a85b; border-radius:16px; padding:6px 26px; pointer-events:none; white-space:nowrap; }
 #phaseChip small { display:block; font-size:14px; color:#d9a85b; }
+#phaseChip small#phaseTimer { font-size:22px; color:#7cfc9a; }
 #myRole { position:fixed; top:12px; right:12px; color:#fff; font-weight:700; font-size:18px; background:rgba(30,18,10,.85);
   border:3px solid #d9a85b; border-radius:14px; padding:6px 16px; cursor:pointer; }
 #roomChip { position:fixed; top:12px; left:12px; z-index:6; color:#fff; font-weight:700; font-size:18px; background:rgba(30,18,10,.85); border:3px solid #d9a85b; border-radius:14px; padding:4px 14px; cursor:pointer; }
@@ -54,9 +55,13 @@ canvas { display:block; }
 #pick .opt { display:flex; align-items:center; gap:8px; width:100%; margin:5px 0; padding:4px 10px; font:700 19px "Cairo", Tahoma, Arial, sans-serif; color:#fff; background:#8c5230; border:3px solid #5b3320; border-radius:10px; cursor:pointer; text-align:right; }
 #pick .opt svg { width:34px; height:40px; flex:none; border-radius:8px; background:rgba(255,255,255,.15); }
 #pick .opt .nm { flex:1; }
+#pick .opt .tag { display:block; font-size:13px; color:#ffd1c9; }
 #pick .opt.sel { background:#3f8f4f; border-color:#8be3a0; }
+#pick .opt.mate { background:#8a2a2a; border-color:#ff6a5a; }
+#pick .opt.sel.mate { background:#b8860b; border-color:#ffe08a; }
 #pick .opt.off { opacity:.4; cursor:not-allowed; }
 #pick .res { margin-top:8px; text-align:center; font-size:22px; color:#ffd27a; }
+#pick .res.small { font-size:16px; }
 
 /* ===== جوة المافيا ===== */
 #mchat { position:fixed; top:130px; left:12px; width:260px; z-index:7; box-sizing:border-box; background:rgba(40,10,10,.94); border:3px solid #c0392b; border-radius:14px; padding:10px 12px; color:#fff; font-weight:700; }
@@ -80,6 +85,7 @@ body.mobile #hint { display:none; }
 body.mobile #pick { top:90px; width:200px; }
 body.mobile #mchat { top:90px; width:220px; } body.mobile #mlog { height:80px; }
 body.mobile #phaseChip { font-size:15px; padding:3px 14px; top:6px; }
+body.mobile #phaseChip small#phaseTimer { font-size:16px; }
 body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
 body.mobile #roomChip { top:6px; font-size:14px; padding:2px 10px; } body.mobile #testBadge { top:62px; }
 body.mobile .btn { font-size:15px; padding:4px 10px; }
@@ -88,7 +94,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
 <body>
 
 <div id="loading">جاري تجهيز الديوان...</div>
-<div id="phaseChip">ديوان المافيا<small id="phaseSub"></small></div>
+<div id="phaseChip">ديوان المافيا<small id="phaseSub"></small><small id="phaseTimer"></small></div>
 <div id="myRole" class="hide">🃏 بطاقتي</div>
 <div id="roomChip" class="hide">🔑 <b id="roomCode"></b><small>اضغط لنسخ رابط الدخول</small></div>
 <div id="testBadge" class="hide">🧪 وضع التجربة</div>
@@ -136,10 +142,11 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   // ===== إعدادات =====
   var ROOM_R = 15.3, WALL_H = 9;
   var TABLE = { x: 0, z: 3, r: 3.1, h: 0.95 };
-  var SEAT_N = 12, SEAT_R = 4.55, SIT_R = 4.3;
+  var SEAT_R = 4.55, SIT_R = 4.3;
   var DAIS = { x: 0, z: -9.8, r: 3.6, h: 0.35 };
   var SIT_DROP = 0.15, JUMP_V = 7.5, GRAV = 28, WALK = 4, RUN = 7, R = 0.4;
-  var MIN_PLAYERS = 8, MAX_PLAYERS = SEAT_N + 1;
+  var MIN_PLAYERS = 8, MAX_PLAYERS = 13;
+  var TURN_PHASES = ['elder', 'mafia', 'doctor'], TURN_SEC = 10, timerShown = -1;
   var DEV = params.get('dev') === '1';
 
   // ===== كود الغرفة والكابتن =====
@@ -270,7 +277,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   var screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(13, 6.1), new THREE.MeshBasicMaterial({ map: screenTex }));
   screenMesh.position.set(0, 5.0, -13.15); scene.add(screenMesh);
 
-  // ===== منصة الكابتن + كرسي الملك =====
+  // ===== المنصة + كرسي الملك (ديكور بس) =====
   cyl(DAIS.r, DAIS.r + 0.15, DAIS.h, 0xb9743f, DAIS.x, DAIS.h / 2, DAIS.z, 32);
   cyl(DAIS.r - 0.3, DAIS.r - 0.3, 0.03, 0x7a1f22, DAIS.x, DAIS.h + 0.02, DAIS.z, 32);
   (function () {
@@ -304,31 +311,50 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   cyl(0.03, 0.03, 3.0, 0x2a1a10, 0, 1.5, 0, 6, chand);
   var chandLight = new THREE.PointLight(0xffc27a, 0.9, 22); chandLight.position.set(TABLE.x, 6.6, TABLE.z); scene.add(chandLight);
 
-  // ===== الكراسي + أشعة الإضاءة =====
-  // أضواء السبوت مجمّعة في 3 بس (تنتقل للكراسي المضاءة) بدل 13 ضوء، وهذا أكبر تخفيف على الأداء
-  var SEATS = [];
+  // ===== الكراسي (عددها حسب عدد اللاعبين، موزعة بالتساوي على الدائرة) + أشعة الإضاءة =====
+  // أضواء السبوت مجمّعة في 3 بس (تنتقل للكراسي المضاءة) بدل ضوء لكل كرسي، وهذا أكبر تخفيف على الأداء
+  var SEATS = [], CHAIRS = [];
   var beamGeo = new THREE.ConeGeometry(1.3, 6.8, 14, 1, true);
   function mkBeam(x, z) {
     var b = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
     b.position.set(x, 3.5, z); b.visible = false; scene.add(b); return b;
   }
   var POOL = [0, 1, 2].map(function () { var s = new THREE.SpotLight(0xffe2a8, 0, 14, 0.5, 0.6); s.position.set(0, 7, 0); scene.add(s); scene.add(s.target); return s; });
-  function seatAng(i) { return (-90 + 35 + i * (290 / (SEAT_N - 1))) * Math.PI / 180; }
-  for (var si = 0; si < SEAT_N; si++) {
-    var a = seatAng(si);
-    var cxs = TABLE.x + Math.cos(a) * SEAT_R, czs = TABLE.z + Math.sin(a) * SEAT_R;
-    var yaw = Math.atan2(TABLE.x - cxs, TABLE.z - czs) + Math.PI;
-    var sx = TABLE.x + Math.cos(a) * SIT_R, sz = TABLE.z + Math.sin(a) * SIT_R;
-    var gch = new THREE.Group(); gch.position.set(cxs, 0, czs); gch.rotation.y = yaw; scene.add(gch);
+  function seatAng(i, n) { return Math.PI / 2 + i * Math.PI * 2 / n; }
+  function mkChair() {
+    var gch = new THREE.Group(); scene.add(gch);
     box(1.0, 0.16, 0.9, 0x8f2f2b, 0, 0.5, 0, gch);
     box(1.0, 1.05, 0.14, 0x8f2f2b, 0, 1.05, 0.42, gch);
     box(1.1, 0.12, 0.2, 0xd9a85b, 0, 1.62, 0.42, gch);
     box(0.7, 0.42, 0.6, 0x3a2416, 0, 0.21, 0, gch);
-    SEATS.push({ x: sx, z: sz, y: 0, beam: mkBeam(sx, sz), cur: 0, target: 0, col: new THREE.Color(0xffe2a8) });
+    return gch;
   }
-  var CAP = SEAT_N;   // كرسي الكابتن (الملك)
-  SEATS.push({ x: DAIS.x, z: DAIS.z - 1.1, y: DAIS.h, beam: mkBeam(DAIS.x, DAIS.z - 1.1), cur: 0, target: 0, col: new THREE.Color(0xffe2a8) });
   function seatYaw(i) { var s = SEATS[i]; return Math.atan2(-(TABLE.x - s.x), -(TABLE.z - s.z)); }
+  function layoutSeats() {
+    if (G.dealt) return;   // بعد التوزيع العدد ثابت
+    var n = Math.max(1, Math.min(MAX_PLAYERS, G.players.length));
+    while (CHAIRS.length < n) {
+      SEATS.push({ x: 0, z: 0, y: 0, beam: mkBeam(0, 0), cur: 0, target: 0, col: new THREE.Color(0xffe2a8) });
+      CHAIRS.push(mkChair());
+    }
+    while (CHAIRS.length > n) {
+      var gone = CHAIRS.pop(); scene.remove(gone);
+      gone.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+      var sd = SEATS.pop(); scene.remove(sd.beam); sd.beam.material.dispose();
+    }
+    for (var i = 0; i < n; i++) {
+      var a = seatAng(i, n), s = SEATS[i];
+      var cxs = TABLE.x + Math.cos(a) * SEAT_R, czs = TABLE.z + Math.sin(a) * SEAT_R;
+      s.x = TABLE.x + Math.cos(a) * SIT_R; s.z = TABLE.z + Math.sin(a) * SIT_R; s.y = 0;
+      s.beam.position.set(s.x, 3.5, s.z);
+      CHAIRS[i].position.set(cxs, 0, czs);
+      CHAIRS[i].rotation.y = Math.atan2(TABLE.x - cxs, TABLE.z - czs) + Math.PI;
+    }
+    if (me.seat >= 0) {   // لو جالس في الاستراحة، ينتقل لمكان كرسيه الجديد
+      me.seat = Math.min(me.seat, n - 1);
+      me.tw = { fx: me.x, fz: me.z, tx: SEATS[me.seat].x, tz: SEATS[me.seat].z, t: 0, fy: me.yaw, ty: seatYaw(me.seat), fp: me.pitch, tp: 0.15 };
+    }
+  }
 
   // ===== الشخصية =====
   function normLook(l) {
@@ -383,7 +409,8 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   var ROLE_AR = { elder: 'الشايب', doctor: 'الدكتور', mafia: 'مافيا', citizen: 'مواطن' };
   var ROLE_CARD = { elder: { l: 'K', s: '♠', c: 'black' }, doctor: { l: 'Q', s: '♥', c: 'red' }, mafia: { l: 'J', s: '♦', c: 'red' }, citizen: { l: 'A', s: '♣', c: 'black' } };
   var PHASES = ['lobby', 'day', 'night', 'elder', 'mafia', 'doctor', 'dawn'];
-  var G = { phase: 'lobby', dealt: false, players: [], night: {}, news: '', forceRole: params.get('role'), captain: 0, host: isHost, test: false, mchat: [] };
+  // mvotes: اختيارات المافيا { idللاعب: رقم الضحية }
+  var G = { phase: 'lobby', dealt: false, players: [], night: {}, news: '', forceRole: params.get('role'), captain: 0, host: isHost, test: false, mchat: [], mvotes: {}, timer: 0 };
 
   var me = { x: 0, y: 0, z: 12, vy: 0, yaw: 0, pitch: 0, fp: params.get('view') !== '3', onGround: true, seat: -1, sit: 0, tw: null };
   var player = makeCharacter(skin, 0); scene.add(player);
@@ -403,6 +430,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     g.position.set(sp0.x, 0, sp0.z); g.add(makeLabel(q.name || '؟', '#8e5bd6')); scene.add(g);
     G.players.push({ id: q.id, name: q.name || '؟', role: 'citizen', alive: true, seat: -1, me: false, look: look });
     remotes.push({ g: g, x: sp0.x, z: sp0.z, yaw: 0, tx: sp0.x, tz: sp0.z, sit: 0, idx: G.players.length - 1 });
+    layoutSeats();   // كرسي جديد للاعب الجديد
   }
   function setPlayers(list, myId) {
     var mine = G.players[0], hostIdx = 0;
@@ -415,7 +443,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
       addRemote(q, i + 1, false);
       if (q.host) hostIdx = G.players.length - 1;
     });
-    G.captain = hostIdx; refreshUI();
+    G.captain = hostIdx; layoutSeats(); refreshUI();
   }
 
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -423,6 +451,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   function myP() { return G.players[0]; }
 
   function deal() {
+    layoutSeats();   // كراسي بعدد اللاعبين بالضبط
     var roles = ['elder', 'doctor', 'mafia', 'mafia'];
     while (roles.length < G.players.length) roles.push('citizen');
     shuffle(roles);
@@ -431,13 +460,23 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
       var cur = myP(), other = G.players.filter(function (p) { return p.role === G.forceRole; })[0];
       if (other && other !== cur) { other.role = cur.role; cur.role = G.forceRole; }
     }
-    var others = G.players.filter(function (p, i) { return i !== G.captain; });
-    others.forEach(function (p, k) { p.seat = others.length > 1 ? Math.round(k * (SEAT_N - 1) / (others.length - 1)) : 0; });
-    G.players[G.captain].seat = CAP;
-    G.dealt = true; G.night = {}; G.news = '';
+    // الكل (وفيهم الكابتن) يجلس على كراسي الطاولة، بترتيب عشوائي
+    var order = shuffle(G.players.map(function (p, i) { return i; }));
+    G.players.forEach(function (p, i) { p.seat = order[i]; });
+    G.dealt = true; G.night = {}; G.news = ''; G.mvotes = {};
     me.tw = { fx: me.x, fz: me.z, tx: SEATS[myP().seat].x, tz: SEATS[myP().seat].z, t: 0, fy: me.yaw, ty: seatYaw(myP().seat), fp: me.pitch, tp: 0.15 };
     me.seat = myP().seat; me.vy = 0;
     remotes.forEach(function (b) { b.seatIdx = G.players[b.idx].seat; });
+  }
+  // المافيا لازم يتفقون: لو اختلفوا يطلع واحد من اختياراتهم عشوائي
+  function resolveMafia() {
+    var set = [];
+    G.players.forEach(function (p) {
+      if (!p.alive || p.role !== 'mafia') return;
+      var v = G.mvotes[p.id];
+      if (v != null && set.indexOf(v) < 0) set.push(v);
+    });
+    if (set.length) G.night.mafia = set[Math.floor(Math.random() * set.length)];
   }
   function resolveDawn() {
     var al = alive();
@@ -447,10 +486,29 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     else { G.players[kill].alive = false; G.news = '☀️ طلع الصباح... ' + G.players[kill].name + ' انذبح هذي الليلة 🔪'; }
     G.night = {};
   }
+  // في التجربة زميلك المافيا (البوت) يختار بعد شوي
+  function botMafiaVote() {
+    if (!G.test) return;
+    setTimeout(function () {
+      if (G.phase !== 'mafia') return;
+      var vic = [];
+      G.players.forEach(function (q, i) { if (q.alive && q.role !== 'mafia') vic.push(i); });
+      G.players.forEach(function (m) {
+        if (m.me || !m.alive || m.role !== 'mafia' || G.mvotes[m.id] != null || !vic.length) return;
+        G.mvotes[m.id] = vic[Math.floor(Math.random() * vic.length)];
+      });
+      renderPick();
+    }, 2500);
+  }
   function setPhase(p) {
     if (!G.dealt && p !== 'lobby') deal();
+    if (G.phase === 'mafia' && p !== 'mafia') resolveMafia();
     if (p === 'dawn') resolveDawn();
-    G.phase = p; applyPhase(); refreshUI();
+    G.phase = p;
+    pickSel = null; elderRes = '';
+    G.timer = TURN_PHASES.indexOf(p) >= 0 ? TURN_SEC : 0; timerShown = -1;
+    if (p === 'mafia') { G.mvotes = {}; botMafiaVote(); }
+    applyPhase(); refreshUI();
   }
   function nextPhase() {
     if (!G.host && !DEV) return;
@@ -480,7 +538,8 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     var m = myP(), nx = ROLE_ORDER[(ROLE_ORDER.indexOf(m.role) + 1) % 4];
     var o = G.players.filter(function (p) { return p !== m && p.role === nx; })[0];
     if (o) o.role = m.role; m.role = nx;
-    pickSel = null; elderRes = ''; applyPhase(); refreshUI(); showCard();
+    pickSel = null; elderRes = ''; G.mvotes = {}; applyPhase(); refreshUI(); showCard();
+    if (G.phase === 'mafia') botMafiaVote();
   }
 
   // ===== جوة المافيا (شات المافيا بس، وقت دورهم) =====
@@ -508,6 +567,13 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
       var vic = G.players.filter(function (q) { return q.alive && q.role !== 'mafia'; });
       if (mates.length && vic.length) addMChat(mates[0].name, 'نذبح ' + vic[Math.floor(Math.random() * vic.length)].name + '؟', false);
     }, 900);
+  }
+  // اختيار زميل المافيا يوصل من السيرفر (بالـ id للاعب)
+  function receiveMafiaVote(voterId, targetId) {
+    var vi = -1, ti = -1;
+    G.players.forEach(function (q, i) { if (q.id === voterId) vi = i; if (q.id === targetId) ti = i; });
+    if (vi < 0 || ti < 0 || G.players[vi].role !== 'mafia') return;
+    G.mvotes[voterId] = ti; renderPick();
   }
 
   // ===== الأنوار حسب الطور =====
@@ -660,6 +726,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     var t = phaseTxt();
     $('phaseChip').firstChild.textContent = G.phase === 'dawn' ? G.news : t[0];
     $('phaseSub').textContent = G.phase === 'dawn' ? '' : t[1];
+    $('phaseTimer').textContent = G.timer > 0 ? '⏱ ' + Math.ceil(G.timer) : '';
     $('myRole').classList.toggle('hide', !G.dealt);
     $('roomCode').textContent = ROOM; $('roomChip').classList.toggle('hide', G.dealt);
   }
@@ -708,14 +775,28 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     var h = document.createElement('h3');
     h.textContent = ph === 'elder' ? 'مين تسأل عنه؟' : ph === 'mafia' ? 'مين تذبحون؟' : 'مين تحميه؟';
     box.appendChild(h);
+    var my = ph === 'mafia' ? G.mvotes[p.id] : pickSel;
+    var mateV = {};   // رقم الضحية -> أسماء زملائك اللي اختاروه
+    if (ph === 'mafia') G.players.forEach(function (m) {
+      var v = G.mvotes[m.id];
+      if (m !== p && m.alive && m.role === 'mafia' && v != null) (mateV[v] = mateV[v] || []).push(m.name);
+    });
     G.players.forEach(function (q, i) {
       if (!q.alive) return;
       var off = (ph === 'elder' && q === p) || (ph === 'mafia' && q.role === 'mafia');
+      var mt = mateV[i];
       var b = document.createElement('button');
-      b.className = 'opt' + (pickSel === i ? ' sel' : '') + (off ? ' off' : '');
+      b.className = 'opt' + (my === i ? ' sel' : '') + (mt ? ' mate' : '') + (off ? ' off' : '');
       b.innerHTML = thumbSVG(q.look, 'pk' + i) + '<span class="nm"></span>';
-      b.lastChild.textContent = (i === G.captain ? '👑 ' : '') + q.name + (q === p ? ' (أنت)' : '') + (ph === 'mafia' && q.role === 'mafia' ? ' 🔪' : '');
+      var nm = b.lastChild;
+      nm.textContent = (i === G.captain ? '👑 ' : '') + q.name + (q === p ? ' (أنت)' : '') + (ph === 'mafia' && q.role === 'mafia' ? ' 🔪' : '');
+      if (mt) { var tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = '🔪 اختاره ' + mt.join('، '); nm.appendChild(tg); }
       if (!off) b.addEventListener('click', function () {
+        if (ph === 'mafia') {
+          G.mvotes[p.id] = i;
+          var cb = window.__mafia && window.__mafia.onMafiaVote; if (cb) { try { cb(q.id); } catch (e) {} }
+          renderPick(); return;
+        }
         if (ph === 'elder' && pickSel != null) return;
         pickSel = i; G.night[ph] = i;
         if (ph === 'elder') elderRes = q.name + ': ' + (q.role === 'mafia' ? 'مافيا 🔪' : 'مواطن ✅');
@@ -723,6 +804,15 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
       });
       box.appendChild(b);
     });
+    if (ph === 'mafia') {
+      var mafs = G.players.filter(function (m) { return m.alive && m.role === 'mafia'; }), vs = [], voted = 0;
+      mafs.forEach(function (m) { var v = G.mvotes[m.id]; if (v != null) { voted++; if (vs.indexOf(v) < 0) vs.push(v); } });
+      var st = document.createElement('div'); st.className = 'res small';
+      if (vs.length === 1 && voted === mafs.length) st.textContent = '✅ اتفقتوا على ' + G.players[vs[0]].name;
+      else if (vs.length > 1) st.textContent = '⚠️ مو متفقين! ثبتوا على نفس الشخص قبل ما يخلص الوقت، وإلا يُختار واحد منكم عشوائي';
+      else st.textContent = '⏳ لازم تتفقون على نفس الشخص';
+      box.appendChild(st);
+    }
     if (elderRes) { var r = document.createElement('div'); r.className = 'res'; r.textContent = elderRes; box.appendChild(r); }
   }
   $('nextBtn').addEventListener('click', nextPhase);
@@ -746,6 +836,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { if (me.seat >= 0 && !G.dealt) standUp(); else if (me.seat < 0) me.jumpBuf = 0.12; } }
     keys[e.code] = true;
     if (e.repeat) return;
+    if (e.code === 'KeyG') { if (document.pointerLockElement === canvas) document.exitPointerLock(); else lockPtr(); }   // G: تحرير الماوس عشان تضغط الأزرار (ابدأ، التالي...) وتضغط مرة ثانية ترجع تتحكم
     if (e.code === 'KeyV') { me.fp = !me.fp; }
     if (e.code === 'KeyU') { if (me.seat >= 0 && !G.dealt) standUp(); else if (me.seat < 0) trySit(); }
     if (e.code === 'KeyN') nextPhase();
@@ -762,7 +853,6 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   function nearestSeat() {
     var best = -1, bd = 1.8;
     SEATS.forEach(function (s, i) {
-      if (i >= SEAT_N) return;
       if (G.players.some(function (p) { return p.seat === i && !p.me; })) return;
       var d = Math.hypot(s.x - me.x, s.z - me.z); if (d < bd) { bd = d; best = i; }
     });
@@ -892,6 +982,15 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     });
 
     updateLights(dt);
+
+    // مؤقت الدور: 10 ثواني لكل دور، وبعدها ينتقل للدور اللي بعده (الكابتن يحرّك الأطوار)
+    if (G.timer > 0) {
+      G.timer -= dt;
+      var secs = Math.max(0, Math.ceil(G.timer));
+      if (secs !== timerShown) { timerShown = secs; $('phaseTimer').textContent = secs > 0 ? '⏱ ' + secs : ''; }
+      if (G.timer <= 0) { G.timer = 0; if (G.host || DEV) nextPhase(); }
+    }
+
     if (camMode === 'over') { camera.position.set(0, 7.5, 14.5); camera.lookAt(0, 1.6, -2); camera.fov = 75; camera.updateProjectionMatrix(); player.visible = false; }
     else if (me.fp) { camera.position.set(me.x, 1.7 + me.y - SIT_DROP * me.sit, me.z); camera.rotation.set(me.pitch, me.yaw, 0); }
     else {
@@ -905,7 +1004,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
       var h = '';
       if (me.seat >= 0 && !locked) h = isMobile ? '' : '🪑 اضغط U أو Space للقيام';
       else if (me.seat < 0 && !me.tw && nearestSeat() >= 0 && !isMobile) h = '🪑 اضغط U للجلوس';
-      else if (!G.dealt && !isMobile) h = G.host ? 'اضغط R لبدء اللعبة (لازم ' + MIN_PLAYERS + ' لاعبين) أو جرّب 🧪' : '⏳ بانتظار الكابتن يبدأ اللعبة';
+      else if (!G.dealt && !isMobile) h = G.host ? 'اضغط R لبدء اللعبة (لازم ' + MIN_PLAYERS + ' لاعبين) أو جرّب 🧪 • G لتحرير الماوس' : '⏳ بانتظار الكابتن يبدأ اللعبة';
       if (!$('mchat').classList.contains('hide') && !isMobile) h = '💬 اضغط Enter عشان تكتب للمافيا';
       if (h !== $('hint').textContent) { $('hint').textContent = h; $('hint').classList.toggle('hide', !h); }
     }
@@ -914,7 +1013,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   }
 
   // ===== تشغيل =====
-  applyPhase(); refreshUI();
+  layoutSeats(); applyPhase(); refreshUI();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawScreen);
   var jump = params.get('phase');
   if (DEV && jump && PHASES.indexOf(jump) > 0) {   // للتجربة فقط: ?dev=1&phase=mafia
@@ -929,11 +1028,13 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   // مسار للسيرفر:
   //   setPlayers([{id,name,look,host}], myId)  /  startGame()  /  setRoomCode(code)
   //   onMafiaChat = function(text){...}  (ترسل رسالتي لباقي المافيا)  /  receiveMafiaChat(name, text)
+  //   onMafiaVote = function(targetId){...}  (ترسل اختياري لباقي المافيا)  /  receiveMafiaVote(voterId, targetId)
   window.__mafia = {
     SEATS: SEATS, dim: function () { return [dimCur, dimTarget]; }, G: G, me: me, setPhase: setPhase, deal: deal, showCard: showCard,
     setPlayers: setPlayers, startGame: startGame,
     roomCode: function () { return ROOM; }, setRoomCode: function (c) { ROOM = String(c).toUpperCase(); refreshUI(); }, joinLink: joinLink,
-    onMafiaChat: null, receiveMafiaChat: function (n, t) { if (myP().role === 'mafia') addMChat(n, t, false); }
+    onMafiaChat: null, receiveMafiaChat: function (n, t) { if (myP().role === 'mafia') addMChat(n, t, false); },
+    onMafiaVote: null, receiveMafiaVote: receiveMafiaVote
   };
 })();
 </script>
