@@ -19,10 +19,14 @@ canvas { display:block; }
 #bar { position:fixed; bottom:14px; left:14px; display:flex; gap:8px; z-index:6; }
 .btn { font:700 18px "Cairo", Tahoma, Arial, sans-serif; color:#fff; background:#8c5230; border:3px solid #5b3320; border-radius:12px; padding:5px 16px; cursor:pointer; touch-action:manipulation; }
 .btn:hover { background:#a0623a; }
+.btn.dis { opacity:.5; }
+#startBtn { background:#3f8f4f; border-color:#2a6a37; }
+#startBtn:hover { background:#4aa35c; }
+#startBtn.dis { background:#6b5a4a; border-color:#4a3a2c; }
 #hint { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); color:#fff; font-weight:700; font-size:19px; background:rgba(30,18,10,.8);
   border-radius:12px; padding:6px 20px; pointer-events:none; text-align:center; max-width:60vw; }
 #toast { position:fixed; top:84px; left:50%; transform:translateX(-50%); color:#2a1a10; font-weight:700; font-size:20px; background:#ffd27a; border-radius:12px;
-  padding:6px 20px; pointer-events:none; text-align:center; }
+  padding:6px 20px; pointer-events:none; text-align:center; z-index:25; }
 
 /* ===== البطاقة ===== */
 #cardWrap { position:fixed; inset:0; z-index:20; background:rgba(0,0,0,.7); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; }
@@ -72,8 +76,8 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
 <div id="hint" class="hide"></div>
 <div id="pick" class="hide"></div>
 <div id="bar">
-  <button class="btn" id="nextBtn">التالي ▶ (N)</button>
-  <button class="btn" id="dealBtn">🃏 توزيع الأدوار (R)</button>
+  <button class="btn hide" id="nextBtn">التالي ▶ (N)</button>
+  <button class="btn dis" id="startBtn">▶ بدء اللعبة (R)</button>
 </div>
 <div id="cardWrap" class="hide">
   <div id="card"></div>
@@ -109,11 +113,14 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
   var ROOM_R = 15.3;            // نصف قطر الديوان
   var WALL_H = 9;
   var TABLE = { x: 0, z: 3, r: 3.1, h: 0.95 };
-  var SEAT_N = 12;              // عدد الكراسي حول الطاولة (حدّه الأقصى للاعبين)
+  var SEAT_N = 12;              // عدد الكراسي حول الطاولة
   var SEAT_R = 4.55;            // بعد الكرسي عن مركز الطاولة
   var SIT_R = 4.3;              // بعد اللاعب الجالس
   var DAIS = { x: 0, z: -9.8, r: 3.6, h: 0.35 };   // منصة الكابتن قدام الشاشة
   var SIT_DROP = 0.15, JUMP_V = 7.5, GRAV = 28, WALK = 4, RUN = 7, R = 0.4;
+  var MIN_PLAYERS = 8;                              // أقل عدد لاعبين لبدء اللعبة
+  var MAX_PLAYERS = SEAT_N + 1;                     // 12 كرسي + كرسي الكابتن
+  var DEV = params.get('dev') === '1';              // للتجربة بس: يسمح تبدأ بدون 8 (?dev=1)
 
   // ===== المشهد =====
   var scene = new THREE.Scene();
@@ -372,17 +379,16 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
   }
 
   // ===== حالة اللعبة =====
-  // (محلية للتجربة الحين. لاحقاً السيرفر يرسل نفس الشكل وتستدعي applyState)
-  // الكابتن لاعب عادي (ما في ليد ولا مقدم): افتراضياً أنت الكابتن، وجرّب ?captain=bot لو تبي بوت يكون الكابتن
+  // اللعبة أونلاين: ما في أي بوت. اللاعبين يجون من السيرفر عن طريق window.__mafia.setPlayers(list, myId)
+  // list = [{ id, name, look }]  (يشمل نفسك). الكابتن لاعب عادي (ما في ليد ولا مقدم).
   var ROLE_AR = { elder: 'الشايب', doctor: 'الدكتور', mafia: 'مافيا', citizen: 'مواطن' };
   var ROLE_CARD = { elder: { l: 'K', s: '♠', c: 'black' }, doctor: { l: 'Q', s: '♥', c: 'red' }, mafia: { l: 'J', s: '♦', c: 'red' }, citizen: { l: 'A', s: '♣', c: 'black' } };
-  var NAMES = [myName, 'سلطان', 'نورة', 'فهد', 'ريم', 'خالد', 'لجين', 'عبدالله'];
   var PHASES = ['lobby', 'day', 'night', 'elder', 'mafia', 'doctor', 'dawn'];
-  var G = { phase: 'lobby', dealt: false, players: [], night: {}, news: '', forceRole: params.get('role'), captain: params.get('captain') === 'bot' ? 1 : 0 };
+  var G = { phase: 'lobby', dealt: false, players: [], night: {}, news: '', forceRole: params.get('role'), captain: 0 };
 
   var me = { x: 0, y: 0, z: 12, vy: 0, yaw: 0, pitch: 0, fp: params.get('view') !== '3', onGround: true, seat: -1, sit: 0, tw: null };
   var player = makeCharacter(skin, 0); scene.add(player);
-  var bots = [];
+  var remotes = [];   // اللاعبين الثانيين (أونلاين)
   function randSpot() {
     for (var k = 0; k < 20; k++) {
       var a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 9;
@@ -391,17 +397,26 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
     }
     return { x: 8, z: 10 };
   }
-  var BOT_COLORS = ['#ffd6a5', '#bde0fe', '#caffbf', '#ffc6ff', '#fdffb6', '#ffadad', '#a0c4ff'];
-  var BOT_HATS = ['none', 'cap', 'top', 'beanie', 'crown', 'none', 'party'];
-  var BOT_LOOKS = [null];
-  for (var bi = 1; bi < NAMES.length; bi++) {
-    var bl = normLook({ color: BOT_COLORS[bi - 1], hat: BOT_HATS[bi - 1], glasses: bi % 3 === 0 ? 'sun' : 'none', jacket: bi % 2 === 0 ? '#2b3a67' : 'none' });
-    BOT_LOOKS[bi] = bl;
-    var bg = makeCharacter(bl, bi), sp0 = randSpot();
-    bg.position.set(sp0.x, 0, sp0.z); bg.add(makeLabel((G.captain === bi ? '👑 ' : '') + NAMES[bi], '#8e5bd6')); scene.add(bg);
-    bots.push({ g: bg, x: sp0.x, z: sp0.z, yaw: Math.random() * 6, tx: sp0.x, tz: sp0.z, wait: Math.random() * 2, sit: 0, walking: false, idx: bi });
+  // أنت دايماً اللاعب رقم 0
+  G.players = [{ id: 'me', name: myName, role: 'citizen', alive: true, seat: -1, me: true, look: normLook(skin) }];
+
+  // يستقبل قائمة اللاعبين من السيرفر (يشمل نفسك) ويبني الشخصيات
+  function setPlayers(list, myId) {
+    var mine = G.players[0];
+    if (myId != null) mine.id = myId;
+    remotes.forEach(function (r) { scene.remove(r.g); });
+    remotes = [];
+    G.players = [mine];
+    (list || []).slice(0, MAX_PLAYERS).forEach(function (q, i) {
+      if (q.id === mine.id) { if (q.name) mine.name = q.name; return; }
+      if (G.players.length >= MAX_PLAYERS) return;
+      var look = normLook(q.look), g = makeCharacter(look, i + 1), sp0 = randSpot();
+      g.position.set(sp0.x, 0, sp0.z); g.add(makeLabel(q.name || '؟', '#8e5bd6')); scene.add(g);
+      G.players.push({ id: q.id, name: q.name || '؟', role: 'citizen', alive: true, seat: -1, me: false, look: look });
+      remotes.push({ g: g, x: sp0.x, z: sp0.z, yaw: 0, tx: sp0.x, tz: sp0.z, sit: 0, idx: G.players.length - 1 });
+    });
+    refreshUI();
   }
-  G.players = NAMES.map(function (n, i) { return { name: n, role: 'citizen', alive: true, seat: -1, me: i === 0, look: i === 0 ? normLook(skin) : BOT_LOOKS[i] }; });
 
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function alive() { return G.players.filter(function (p) { return p.alive; }); }
@@ -418,12 +433,12 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
     }
     // الكابتن يجلس على كرسي الملك ويلعب، والباقين يتوزعون على كراسي الطاولة
     var others = G.players.filter(function (p, i) { return i !== G.captain; });
-    others.forEach(function (p, k) { p.seat = Math.round(k * (SEAT_N - 1) / (others.length - 1)); });
+    others.forEach(function (p, k) { p.seat = others.length > 1 ? Math.round(k * (SEAT_N - 1) / (others.length - 1)) : 0; });
     G.players[G.captain].seat = CAP;
     G.dealt = true; G.night = {}; G.news = '';
     me.tw = { fx: me.x, fz: me.z, tx: SEATS[myP().seat].x, tz: SEATS[myP().seat].z, t: 0, fy: me.yaw, ty: seatYaw(myP().seat), fp: me.pitch, tp: 0.15 };
     me.seat = myP().seat; me.vy = 0;
-    bots.forEach(function (b) { b.seatIdx = G.players[b.idx].seat; });
+    remotes.forEach(function (b) { b.seatIdx = G.players[b.idx].seat; });
   }
   function resolveDawn() {
     var al = alive(), maf = al.filter(function (p) { return p.role === 'mafia'; });
@@ -436,11 +451,17 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
   function setPhase(p) {
     if (!G.dealt && p !== 'lobby') deal();
     if (p === 'dawn') resolveDawn();
-    G.phase = p; applyPhase(); drawScreen(); renderPick(); updateChip();
+    G.phase = p; applyPhase(); refreshUI();
   }
   function nextPhase() {
+    if (!G.dealt) return toast('🃏 ابدأ اللعبة أول');
     if (G.phase === 'dawn') return setPhase('night');
     setPhase(PHASES[(PHASES.indexOf(G.phase) + 1) % PHASES.length]);
+  }
+  function startGame() {
+    if (G.dealt) return toast('اللعبة بدأت');
+    if (G.players.length < MIN_PLAYERS && !DEV) return toast('👥 لازم ' + MIN_PLAYERS + ' لاعبين على الأقل (الحين ' + G.players.length + ')');
+    deal(); setPhase('day'); showCard();
   }
 
   // ===== الأنوار حسب الطور =====
@@ -483,6 +504,14 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
     mafia: ['🔪 دور المافيا', 'يتفقون على من يذبحونه'],
     doctor: ['🩺 دور الدكتور', 'يختار من يحميه']
   };
+  function phaseTxt() {
+    var t = PHASE_TXT[G.phase] || ['', ''];
+    if (G.phase === 'lobby') {
+      var n = G.players.length;
+      t = [t[0], 'اللاعبين ' + n + ' / ' + MIN_PLAYERS + (n < MIN_PLAYERS ? ' • بانتظار الباقين...' : ' • جاهزين، اضغط بدء اللعبة')];
+    }
+    return t;
+  }
   function drawScreen() {
     var c = sctx, night = ['night', 'elder', 'mafia', 'doctor'].indexOf(G.phase) >= 0;
     c.clearRect(0, 0, 1280, 600);
@@ -491,7 +520,7 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
     c.fillStyle = grd; c.fillRect(0, 0, 1280, 600);
     c.lineWidth = 10; c.strokeStyle = night ? '#6a5acd' : '#d9a85b'; rr(c, 10, 10, 1260, 580, 28); c.stroke();
     c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    var t = PHASE_TXT[G.phase] || ['', ''];
+    var t = phaseTxt();
     if (G.phase === 'dawn') t = [G.news, 'تبدأ النقاشات والتصويت'];
     c.fillStyle = '#ffd27a'; c.font = '700 70px Lalezar, Cairo, Tahoma, Arial'; c.fillText(t[0], 640, 110, 1160);
     c.fillStyle = '#fff'; c.font = '700 38px Cairo, Tahoma, Arial'; c.fillText(t[1], 640, 190, 1160);
@@ -515,11 +544,20 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
   // ===== الواجهة: الشريط، البطاقة، لوحة الاختيار =====
   var $ = function (id) { return document.getElementById(id); };
   function updateChip() {
-    var t = PHASE_TXT[G.phase] || ['', ''];
+    var t = phaseTxt();
     $('phaseChip').firstChild.textContent = G.phase === 'dawn' ? G.news : t[0];
     $('phaseSub').textContent = G.phase === 'dawn' ? '' : t[1];
     $('myRole').classList.toggle('hide', !G.dealt);
   }
+  function updateButtons() {
+    var sb = $('startBtn');
+    sb.classList.toggle('hide', G.dealt);
+    var ok = G.players.length >= MIN_PLAYERS || DEV;
+    sb.classList.toggle('dis', !ok);
+    sb.textContent = '▶ بدء اللعبة (' + G.players.length + '/' + MIN_PLAYERS + ') (R)';
+    $('nextBtn').classList.toggle('hide', !G.dealt);
+  }
+  function refreshUI() { drawScreen(); updateChip(); renderPick(); updateButtons(); }
   var toastT = null;
   function toast(m) { var e = $('toast'); e.textContent = m; e.classList.remove('hide'); clearTimeout(toastT); toastT = setTimeout(function () { e.classList.add('hide'); }, 2600); }
 
@@ -609,7 +647,7 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
     if (elderRes) { var r = document.createElement('div'); r.className = 'res'; r.textContent = elderRes; box.appendChild(r); }
   }
   $('nextBtn').addEventListener('click', nextPhase);
-  $('dealBtn').addEventListener('click', function () { G.dealt = false; G.players.forEach(function (q) { q.seat = -1; }); deal(); setPhase('day'); showCard(); });
+  $('startBtn').addEventListener('click', startGame);
 
   // ===== التحكم (نفس أساس المسرح) =====
   var keys = {}, paused = false;
@@ -621,7 +659,7 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
     if (e.code === 'KeyV') { me.fp = !me.fp; }
     if (e.code === 'KeyU') { if (me.seat >= 0 && !G.dealt) standUp(); else if (me.seat < 0) trySit(); }
     if (e.code === 'KeyN') nextPhase();
-    if (e.code === 'KeyR') $('dealBtn').click();
+    if (e.code === 'KeyR') startGame();
     if (e.code === 'KeyC' && G.dealt) showCard();
   });
   addEventListener('keyup', function (e) { keys[e.code] = false; });
@@ -747,20 +785,18 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
     player.rotation.y = me.yaw; player.visible = !me.fp;
     pose(player.userData, moving && me.onGround ? Math.sin(now / 1000 * (speed > 5 ? 12 : 8)) * 0.7 : 0, me.sit);
 
-    // البوتات (تمشي بالديوان، وبعد التوزيع تروح لكراسيها وتجلس)
-    bots.forEach(function (b) {
+    // اللاعبين الثانيين: بعد التوزيع يروحون لكراسيهم (لاحقاً مواقعهم تجي من السيرفر)
+    remotes.forEach(function (b) {
       var seated = G.dealt && b.seatIdx !== undefined;
       if (seated) { b.tx = SEATS[b.seatIdx].x; b.tz = SEATS[b.seatIdx].z; }
       var dx = b.tx - b.x, dz = b.tz - b.z, d = Math.hypot(dx, dz), sw = 0;
       if (d > 0.12) {
-        var sp = (seated ? 2.4 : 1.4) * dt, st = Math.min(sp, d);
-        b.x += dx / d * st; b.z += dz / d * st; b.walking = true;
+        var sp = 2.4 * dt, st = Math.min(sp, d);
+        b.x += dx / d * st; b.z += dz / d * st;
         var ty = Math.atan2(-dx, -dz), dyaw = ((ty - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; b.yaw += dyaw * Math.min(1, dt * 8);
         sw = Math.sin(now / 1000 * 9) * 0.7;
-      } else {
-        b.walking = false;
-        if (seated) { var sy2 = seatYaw(b.seatIdx), dd = ((sy2 - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; b.yaw += dd * Math.min(1, dt * 6); }
-        else { b.wait -= dt; if (b.wait <= 0) { var n = randSpot(); b.tx = n.x; b.tz = n.z; b.wait = 1 + Math.random() * 3; } }
+      } else if (seated) {
+        var sy2 = seatYaw(b.seatIdx), dd = ((sy2 - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; b.yaw += dd * Math.min(1, dt * 6);
       }
       if (!seated || d > 0.5) pushOutTable(b, 0.6);
       b.sit += clamp((seated && d < 0.3 ? 1 : 0) - b.sit, -dt * 2.5, dt * 2.5);
@@ -780,25 +816,25 @@ body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
     var h = '';
     if (me.seat >= 0 && !locked) h = isMobile ? '' : '🪑 اضغط U أو Space للقيام';
     else if (me.seat < 0 && !me.tw && nearestSeat() >= 0 && !isMobile) h = '🪑 اضغط U للجلوس';
-    else if (!G.dealt && !isMobile) h = 'اضغط R عشان توزع الأدوار • N للطور التالي';
+    else if (!G.dealt && !isMobile) h = 'اضغط R لبدء اللعبة (لازم ' + MIN_PLAYERS + ' لاعبين على الأقل)';
     if (h !== $('hint').textContent) { $('hint').textContent = h; $('hint').classList.toggle('hide', !h); }
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
 
   // ===== تشغيل =====
-  function applyState() { applyPhase(); drawScreen(); updateChip(); renderPick(); }
-  applyState();
+  applyPhase(); refreshUI();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawScreen);
   var jump = params.get('phase');
-  if (jump && PHASES.indexOf(jump) > 0) {   // للتجربة: ?phase=mafia
+  if (DEV && jump && PHASES.indexOf(jump) > 0) {   // للتجربة فقط: ?dev=1&phase=mafia
     deal(); me.tw = null; me.x = SEATS[myP().seat].x; me.z = SEATS[myP().seat].z; me.yaw = seatYaw(myP().seat); me.pitch = 0.15;
-    bots.forEach(function (b) { b.x = SEATS[b.seatIdx].x; b.z = SEATS[b.seatIdx].z; b.tx = b.x; b.tz = b.z; b.sit = 1; });
+    remotes.forEach(function (b) { b.x = SEATS[b.seatIdx].x; b.z = SEATS[b.seatIdx].z; b.tx = b.x; b.tz = b.z; b.sit = 1; });
     me.sit = 1; setPhase(jump); dimCur = dimTarget; SEATS.forEach(function (s) { s.cur = s.target; });
   }
   setTimeout(function () { $('loading').classList.add('hide'); }, 600);
   requestAnimationFrame(frame);
-  window.__mafia = { SEATS: SEATS, dim: function(){return [dimCur,dimTarget];}, G: G, me: me, setPhase: setPhase, deal: deal, showCard: showCard };   // مسار للسيرفر لاحقاً
+  // مسار للسيرفر: setPlayers([{id,name,look}], myId) ثم startGame() لما يضغط أحد "بدء اللعبة"
+  window.__mafia = { SEATS: SEATS, dim: function () { return [dimCur, dimTarget]; }, G: G, me: me, setPhase: setPhase, deal: deal, showCard: showCard, setPlayers: setPlayers, startGame: startGame };
 })();
 </script>
 </body>
