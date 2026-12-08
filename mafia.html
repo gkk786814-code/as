@@ -29,6 +29,11 @@ canvas { display:block; }
 #startBtn:hover { background:#4aa35c; }
 #startBtn.dis { background:#6b5a4a; border-color:#4a3a2c; }
 #testBtn { background:#6b4fa0; border-color:#47337a; }
+#bigStart { position:fixed; left:50%; bottom:78px; transform:translateX(-50%); z-index:7; font:700 34px "Lalezar","Cairo",sans-serif; color:#fff; background:#3f8f4f; border:5px solid #2a6a37; border-radius:20px; padding:8px 46px; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.55); touch-action:manipulation; }
+#bigStart small { display:block; font:700 15px "Cairo",sans-serif; color:#d6f5dc; }
+#bigStart:hover { background:#4aa35c; }
+#bigStart.dis { background:#6b5a4a; border-color:#4a3a2c; }
+body.mobile #bigStart { font-size:22px; padding:4px 26px; bottom:14px; }
 #hint { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); color:#fff; font-weight:700; font-size:19px; background:rgba(30,18,10,.8);
   border-radius:12px; padding:6px 20px; pointer-events:none; text-align:center; max-width:60vw; }
 #toast { position:fixed; top:84px; left:50%; transform:translateX(-50%); color:#2a1a10; font-weight:700; font-size:20px; background:#ffd27a; border-radius:12px;
@@ -103,6 +108,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
 <div id="pick" class="hide"></div>
 <div id="mchat" class="hide"><h3>🔪 جوة المافيا</h3><div id="mlog"></div>
   <div id="mrow"><input id="minput" maxlength="120" placeholder="اكتب تعليق للمافيا..." autocomplete="off"><button class="btn" id="msend">إرسال</button></div></div>
+<button id="bigStart" class="hide">▶ ابدأ اللعبة<small></small></button>
 <div id="bar">
   <button class="btn dis" id="startBtn">▶ ابدأ (R)</button>
   <button class="btn" id="testBtn">🧪 تجريب بالبوتات</button>
@@ -736,6 +742,10 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     sb.classList.toggle('dis', !(G.players.length >= MIN_PLAYERS || DEV));
     sb.textContent = '▶ ابدأ (' + G.players.length + '/' + MIN_PLAYERS + ') (R)';
     $('testBtn').classList.toggle('hide', !pre);
+    var bs = $('bigStart'), ready = G.players.length >= MIN_PLAYERS || DEV;
+    bs.classList.toggle('hide', !pre);
+    bs.classList.toggle('dis', !ready);
+    bs.lastChild.textContent = ready ? 'جاهزين!' : 'اللاعبين ' + G.players.length + ' / ' + MIN_PLAYERS + ' • أو جرّب 🧪';
     $('nextBtn').classList.toggle('hide', !(G.dealt && G.host));
     $('endTestBtn').classList.toggle('hide', !G.test);
     $('roleBtn').classList.toggle('hide', !(G.test && G.dealt));
@@ -817,6 +827,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   }
   $('nextBtn').addEventListener('click', nextPhase);
   $('startBtn').addEventListener('click', startGame);
+  $('bigStart').addEventListener('click', startGame);
   $('testBtn').addEventListener('click', startTest);
   $('roleBtn').addEventListener('click', cycleRole);
   $('endTestBtn').addEventListener('click', function () { location.reload(); });
@@ -844,9 +855,12 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     if (e.code === 'KeyC' && G.dealt) showCard();
   });
   addEventListener('keyup', function (e) { keys[e.code] = false; });
-  canvas.addEventListener('click', lockPtr);
+  canvas.addEventListener('click', function () { if (G.dealt) lockPtr(); });   // في الاستراحة الماوس حر عشان تضغط ابدأ، وبعد البداية يتقفل
+  var mdown = false;
+  canvas.addEventListener('mousedown', function () { mdown = true; });
+  addEventListener('mouseup', function () { mdown = false; });
   document.addEventListener('mousemove', function (e) {
-    if (document.pointerLockElement !== canvas) return;
+    if (document.pointerLockElement !== canvas && !(mdown && !G.dealt)) return;   // في الاستراحة: اسحب بالماوس عشان تلف
     me.yaw -= e.movementX * 0.0025; me.pitch = Math.max(-1.2, Math.min(1.2, me.pitch - e.movementY * 0.0025));
   });
 
