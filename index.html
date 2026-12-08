@@ -290,6 +290,18 @@ body.portrait .tcard .tpic { height:320px; }
       <button class="menu-btn back" id="mq-back"><span>رجوع للأطوار</span></button>
     </section>
 
+    <!-- مافيا: إنشاء غرفة / انضمام -->
+    <section class="screen" id="screen-mafia">
+      <h2 class="screen-title">مافيا</h2>
+      <input class="field" id="mf-name" maxlength="20" placeholder="اسمك" autocomplete="off">
+      <button class="menu-btn back" id="mf-create"><span>إنشاء غرفة</span></button>
+      <p class="divider">أو ادخل بكود</p>
+      <input class="field code" id="mf-code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters">
+      <button class="menu-btn back" id="mf-join"><span>دخول الغرفة</span></button>
+      <p class="error" id="mf-error"></p>
+      <button class="menu-btn back" id="mf-back"><span>رجوع للأطوار</span></button>
+    </section>
+
     <!-- توب 10: إنشاء غرفة / انضمام (بعد اختيار 1v1 أو 2v2) -->
     <section class="screen" id="screen-t10">
       <h2 class="screen-title" id="t10-title">توب 10</h2>
@@ -833,7 +845,7 @@ track.addEventListener('click', function (e) {
   if (m === 'feud') { closeModes(); showScreen('play'); }
   else if (m === 'peck') { closeModes(); showScreen('manqara'); }
   else if (m === 'top10') { closeModes(); openT10(); }
-  else if (m === 'mafia') toast('طور المافيا قريبًا');
+  else if (m === 'mafia') { closeModes(); showScreen('mafia'); }
   else if (m === 'draw') toast('طور خمن الرسمة قريبًا');
 });
 
@@ -998,6 +1010,28 @@ document.getElementById('mq-join').addEventListener('click', function () {
   var code = mqCode.value.trim().toUpperCase();
   if (code.length !== 4) { mqError.textContent = 'الكود 4 حروف'; mqCode.focus(); return; }
   mqGo('join', code);
+});
+
+// ===== مافيا =====
+var mfName = document.getElementById('mf-name'), mfCode = document.getElementById('mf-code'), mfError = document.getElementById('mf-error');
+try { mfName.value = localStorage.getItem('playerName') || ''; } catch (e) {}
+document.getElementById('mf-back').addEventListener('click', function () { showScreen('home'); openModes(); });
+function mfGo(action, code) {
+  var n = mfName.value.trim();
+  if (!n) { mfError.textContent = 'اكتب اسمك أول'; mfName.focus(); return; }
+  try { localStorage.setItem('playerName', n); localStorage.setItem('look', JSON.stringify(look)); } catch (e) {}
+  nameInput.value = n;
+  saveAccount();
+  var url = '/stage-mafia.html?action=' + action + '&name=' + encodeURIComponent(n);
+  if (code) url += '&code=' + encodeURIComponent(code);
+  if (qs.get('mobile') === '1') url += '&mobile=1';
+  location.href = url;
+}
+document.getElementById('mf-create').addEventListener('click', function () { mfGo('create'); });
+document.getElementById('mf-join').addEventListener('click', function () {
+  var code = mfCode.value.trim().toUpperCase();
+  if (code.length !== 4) { mfError.textContent = 'الكود 4 حروف'; mfCode.focus(); return; }
+  mfGo('join', code);
 });
 
 document.getElementById('go-left').addEventListener('click', function () { track.scrollBy({ left: -track.clientWidth * 0.6 }); });
