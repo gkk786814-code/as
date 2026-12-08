@@ -833,12 +833,12 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Enter') sendMChat(); else if (e.code === 'Escape') e.target.blur(); return; }
     if (e.code === 'Enter' && !$('mchat').classList.contains('hide')) { e.preventDefault(); if (document.pointerLockElement === canvas) document.exitPointerLock(); $('minput').focus(); return; }
-    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { if (me.seat >= 0 && !G.dealt) standUp(); else if (me.seat < 0) me.jumpBuf = 0.12; } }
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { if (me.seat >= 0) standUp(); else if (me.seat < 0) me.jumpBuf = 0.12; } }
     keys[e.code] = true;
     if (e.repeat) return;
     if (e.code === 'KeyG') { if (document.pointerLockElement === canvas) document.exitPointerLock(); else lockPtr(); }   // G: تحرير الماوس عشان تضغط الأزرار (ابدأ، التالي...) وتضغط مرة ثانية ترجع تتحكم
     if (e.code === 'KeyV') { me.fp = !me.fp; }
-    if (e.code === 'KeyU') { if (me.seat >= 0 && !G.dealt) standUp(); else if (me.seat < 0) trySit(); }
+    if (e.code === 'KeyU') { if (me.seat >= 0) standUp(); else if (me.seat < 0) trySit(); }
     if (e.code === 'KeyN') nextPhase();
     if (e.code === 'KeyR') startGame();
     if (e.code === 'KeyC' && G.dealt) showCard();
@@ -853,13 +853,14 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   function nearestSeat() {
     var best = -1, bd = 1.8;
     SEATS.forEach(function (s, i) {
+      if (G.dealt && i !== myP().seat) return;   // بعد بدء اللعبة ترجع لكرسيك بس
       if (G.players.some(function (p) { return p.seat === i && !p.me; })) return;
       var d = Math.hypot(s.x - me.x, s.z - me.z); if (d < bd) { bd = d; best = i; }
     });
     return best;
   }
   function trySit() {
-    var i = nearestSeat(); if (i < 0) return toast('🪑 قرّب من كرسي فاضي');
+    var i = nearestSeat(); if (i < 0) return toast(G.dealt ? '🪑 قرّب من كرسيك' : '🪑 قرّب من كرسي فاضي');
     me.tw = { fx: me.x, fz: me.z, tx: SEATS[i].x, tz: SEATS[i].z, t: 0, fy: me.yaw, ty: seatYaw(i), fp: me.pitch, tp: 0.15 };
     me.seat = i; me.vy = 0;
   }
@@ -909,8 +910,8 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     el.addEventListener('pointerdown', function (e) { e.preventDefault(); down && down(); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { el.addEventListener(n, function () { up && up(); }); });
   }
-  bindBtn('tjump', function () { jumpHeld = true; if (me.seat >= 0 && !G.dealt) standUp(); else me.jumpBuf = 0.12; }, function () { jumpHeld = false; });
-  bindBtn('tsit', function () { if (me.seat >= 0 && !G.dealt) standUp(); else if (me.seat < 0) trySit(); });
+  bindBtn('tjump', function () { jumpHeld = true; if (me.seat >= 0) standUp(); else me.jumpBuf = 0.12; }, function () { jumpHeld = false; });
+  bindBtn('tsit', function () { if (me.seat >= 0) standUp(); else if (me.seat < 0) trySit(); });
   bindBtn('tview', function () { me.fp = !me.fp; });
 
   addEventListener('resize', function () { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -1002,8 +1003,8 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     if (hintT <= 0) {   // التلميح يتحدث 5 مرات بالثانية بس
       hintT = 0.2;
       var h = '';
-      if (me.seat >= 0 && !locked) h = isMobile ? '' : '🪑 اضغط U أو Space للقيام';
-      else if (me.seat < 0 && !me.tw && nearestSeat() >= 0 && !isMobile) h = '🪑 اضغط U للجلوس';
+      if (me.seat >= 0) h = isMobile ? '' : '🪑 اضغط U أو Space للقيام';
+      else if (me.seat < 0 && !me.tw && nearestSeat() >= 0 && !isMobile) h = G.dealt ? '🪑 اضغط U للرجوع لكرسيك' : '🪑 اضغط U للجلوس';
       else if (!G.dealt && !isMobile) h = G.host ? 'اضغط R لبدء اللعبة (لازم ' + MIN_PLAYERS + ' لاعبين) أو جرّب 🧪 • G لتحرير الماوس' : '⏳ بانتظار الكابتن يبدأ اللعبة';
       if (!$('mchat').classList.contains('hide') && !isMobile) h = '💬 اضغط Enter عشان تكتب للمافيا';
       if (h !== $('hint').textContent) { $('hint').textContent = h; $('hint').classList.toggle('hide', !h); }
