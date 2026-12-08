@@ -113,6 +113,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   <button class="btn dis" id="startBtn">▶ ابدأ (R)</button>
   <button class="btn" id="testBtn">🧪 تجريب بالبوتات</button>
   <button class="btn hide" id="nextBtn">التالي ▶ (N)</button>
+  <button class="btn hide" id="escBtn">🖱️ حرّر الماوس (Esc)</button>
   <button class="btn hide" id="roleBtn">🎭 بدّل دوري</button>
   <button class="btn hide" id="endTestBtn">↩ إنهاء التجربة</button>
 </div>
@@ -748,6 +749,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     bs.lastChild.textContent = ready ? 'جاهزين!' : 'اللاعبين ' + G.players.length + ' / ' + MIN_PLAYERS + ' • أو جرّب 🧪';
     $('nextBtn').classList.toggle('hide', !(G.dealt && G.host));
     $('endTestBtn').classList.toggle('hide', !G.test);
+    $('escBtn').classList.toggle('hide', !G.dealt || isMobile);
     $('roleBtn').classList.toggle('hide', !(G.test && G.dealt));
     $('testBadge').classList.toggle('hide', !G.test);
   }
@@ -855,7 +857,15 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     if (e.code === 'KeyC' && G.dealt) showCard();
   });
   addEventListener('keyup', function (e) { keys[e.code] = false; });
-  canvas.addEventListener('click', function () { if (G.dealt) lockPtr(); });   // في الاستراحة الماوس حر عشان تضغط ابدأ، وبعد البداية يتقفل
+  canvas.addEventListener('click', function () { if (G.dealt) lockPtr(); });
+  // Esc (يحرر الماوس تلقائي من المتصفح) + زر على الشاشة يرجّع التحكم
+  function syncEsc() {
+    var locked = document.pointerLockElement === canvas;
+    $('escBtn').textContent = locked ? '🖱️ حرّر الماوس (Esc)' : '🎮 رجّع التحكم';
+    if (!locked && G.dealt && $('cardWrap').classList.contains('hide')) toast('🖱️ الماوس حر — اضغط الزر أو G عشان ترجع تتحكم');
+  }
+  document.addEventListener('pointerlockchange', syncEsc);
+  $('escBtn').addEventListener('click', function () { if (document.pointerLockElement === canvas) document.exitPointerLock(); else lockPtr(); });   // في الاستراحة الماوس حر عشان تضغط ابدأ، وبعد البداية يتقفل
   var mdown = false;
   canvas.addEventListener('mousedown', function () { mdown = true; });
   addEventListener('mouseup', function () { mdown = false; });
