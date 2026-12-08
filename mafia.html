@@ -195,9 +195,9 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   // ===== إعدادات =====
   var ROOM_R = 15.3, WALL_H = 9;
   var TABLE = { x: 0, z: 3, r: 3.1, h: 0.95 };
-  var SEAT_R = 4.55, SIT_R = 4.3;
+  var SEAT_R = 4.55, SIT_R = 4.42;
   var DAIS = { x: 0, z: -9.8, r: 3.6, h: 0.35 };
-  var SIT_DROP = 0.15, JUMP_V = 7.5, GRAV = 28, WALK = 4, RUN = 7, R = 0.4;
+  var SIT_DROP = 0.32, JUMP_V = 7.5, GRAV = 28, WALK = 4, RUN = 7, R = 0.4;
   var MIN_PLAYERS = 8, MAX_PLAYERS = 13;
   var TURN_PHASES = ['elder', 'mafia', 'doctor'], TURN_SEC = 10, timerShown = -1;
   var DEV = params.get('dev') === '1';
@@ -374,12 +374,14 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   }
   var POOL = [0, 1, 2].map(function () { var s = new THREE.SpotLight(0xffe2a8, 0, 14, 0.5, 0.6); s.position.set(0, 7, 0); scene.add(s); scene.add(s.target); return s; });
   function seatAng(i, n) { return Math.PI / 2 + i * Math.PI * 2 / n; }
+  function es(v) { return v * v * (3 - 2 * v); }   // حركة جلوس ناعمة
   function mkChair() {
     var gch = new THREE.Group(); scene.add(gch);
-    box(1.0, 0.16, 0.9, 0x8f2f2b, 0, 0.5, 0, gch);
-    box(1.0, 1.05, 0.14, 0x8f2f2b, 0, 1.05, 0.42, gch);
-    box(1.1, 0.12, 0.2, 0xd9a85b, 0, 1.62, 0.42, gch);
-    box(0.7, 0.42, 0.6, 0x3a2416, 0, 0.21, 0, gch);
+    box(1.0, 0.14, 0.92, 0x8f2f2b, 0, 0.52, 0, gch);                 // المقعد
+    box(0.9, 0.06, 0.8, 0xa63a35, 0, 0.6, 0, gch);                   // وسادة
+    var bk = box(1.0, 1.0, 0.14, 0x8f2f2b, 0, 1.12, 0.44, gch); bk.rotation.x = 0.12;   // ظهر مايل شوي
+    box(1.1, 0.12, 0.2, 0xd9a85b, 0, 1.64, 0.52, gch).rotation.x = 0.12;
+    [[-0.42, -0.38], [0.42, -0.38], [-0.42, 0.38], [0.42, 0.38]].forEach(function (p) { box(0.09, 0.46, 0.09, 0x3a2416, p[0], 0.23, p[1], gch); });
     return gch;
   }
   function seatYaw(i) { var s = SEATS[i]; return Math.atan2(-(TABLE.x - s.x), -(TABLE.z - s.z)); }
@@ -1139,7 +1141,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
       if (me.y <= gh) { me.y = gh; me.vy = 0; me.onGround = true; } else me.onGround = false;
     }
 
-    player.position.set(me.x, me.y - SIT_DROP * me.sit, me.z);
+    player.position.set(me.x, me.y - SIT_DROP * es(me.sit), me.z);
     player.rotation.y = me.yaw; player.visible = !me.fp && !spec;
     if (!me.fp) pose(player.userData, moving && me.onGround ? Math.sin(now / 1000 * (speed > 5 ? 12 : 8)) * 0.7 : 0, me.sit);
 
@@ -1158,7 +1160,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
       }
       if (!seated || d > 0.5) pushOutTable(b, 0.6);
       b.sit += clamp((seated && d < 0.3 ? 1 : 0) - b.sit, -dt * 2.5, dt * 2.5);
-      b.g.position.set(b.x, groundAt(b.x, b.z) - SIT_DROP * b.sit, b.z); b.g.rotation.y = b.yaw;
+      b.g.position.set(b.x, groundAt(b.x, b.z) - SIT_DROP * es(b.sit), b.z); b.g.rotation.y = b.yaw;
       pose(b.g.userData, sw, b.sit);
     });
 
@@ -1173,7 +1175,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     }
 
     if (camMode === 'over') { camera.position.set(0, 7.5, 14.5); camera.lookAt(0, 1.6, -2); camera.fov = 75; camera.updateProjectionMatrix(); player.visible = false; }
-    else if (me.fp) { camera.position.set(me.x, 1.7 + me.y - SIT_DROP * me.sit, me.z); camera.rotation.set(me.pitch, me.yaw, 0); }
+    else if (me.fp) { camera.position.set(me.x, 1.7 + me.y - SIT_DROP * es(me.sit), me.z); camera.rotation.set(me.pitch, me.yaw, 0); }
     else {
       var cx = me.x + Math.sin(me.yaw) * 4, cz = me.z + Math.cos(me.yaw) * 4, cr = Math.hypot(cx, cz);
       if (cr > ROOM_R - 0.6) { cx *= (ROOM_R - 0.6) / cr; cz *= (ROOM_R - 0.6) / cr; }
