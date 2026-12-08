@@ -470,11 +470,13 @@ document.addEventListener('focusout', function (e) {
 });
 
 function showScreen(name) {
+  var target = document.getElementById('screen-' + name);
+  if (!target) { console.error('الشاشة مو موجودة: screen-' + name); target = document.getElementById('screen-home'); }
   document.querySelectorAll('.screen').forEach(function (s) {
     s.classList.remove('active');
   });
 
-  document.getElementById('screen-' + name).classList.add('active');
+  target.classList.add('active');
   var b = document.querySelector('.board');
   if (b) b.scrollTop = 0;
 }
