@@ -197,7 +197,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   var TABLE = { x: 0, z: 3, r: 3.1, h: 0.95 };
   var SEAT_R = 4.55, SIT_R = 4.42;
   var DAIS = { x: 0, z: -9.8, r: 3.6, h: 0.35 };
-  var SIT_DROP = 0.32, JUMP_V = 7.5, GRAV = 28, WALK = 4, RUN = 7, R = 0.4;
+  var SIT_LIFT = 0.6,   /* ارفع الشخصية فوق مقعد الكرسي (غيّر الرقم لو تبي أعلى/أنزل) */  JUMP_V = 7.5, GRAV = 28, WALK = 4, RUN = 7, R = 0.4;
   var MIN_PLAYERS = 8, MAX_PLAYERS = 13;
   var TURN_PHASES = ['elder', 'mafia', 'doctor'], TURN_SEC = 10, timerShown = -1;
   var DEV = params.get('dev') === '1';
@@ -1141,7 +1141,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
       if (me.y <= gh) { me.y = gh; me.vy = 0; me.onGround = true; } else me.onGround = false;
     }
 
-    player.position.set(me.x, me.y - SIT_DROP * es(me.sit), me.z);
+    player.position.set(me.x, me.y + SIT_LIFT * es(me.sit), me.z);
     player.rotation.y = me.yaw; player.visible = !me.fp && !spec;
     if (!me.fp) pose(player.userData, moving && me.onGround ? Math.sin(now / 1000 * (speed > 5 ? 12 : 8)) * 0.7 : 0, me.sit);
 
@@ -1160,7 +1160,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
       }
       if (!seated || d > 0.5) pushOutTable(b, 0.6);
       b.sit += clamp((seated && d < 0.3 ? 1 : 0) - b.sit, -dt * 2.5, dt * 2.5);
-      b.g.position.set(b.x, groundAt(b.x, b.z) - SIT_DROP * es(b.sit), b.z); b.g.rotation.y = b.yaw;
+      b.g.position.set(b.x, groundAt(b.x, b.z) + SIT_LIFT * es(b.sit), b.z); b.g.rotation.y = b.yaw;
       pose(b.g.userData, sw, b.sit);
     });
 
@@ -1175,7 +1175,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     }
 
     if (camMode === 'over') { camera.position.set(0, 7.5, 14.5); camera.lookAt(0, 1.6, -2); camera.fov = 75; camera.updateProjectionMatrix(); player.visible = false; }
-    else if (me.fp) { camera.position.set(me.x, 1.7 + me.y - SIT_DROP * es(me.sit), me.z); camera.rotation.set(me.pitch, me.yaw, 0); }
+    else if (me.fp) { camera.position.set(me.x, 1.7 + me.y - 0.15 * es(me.sit), me.z); camera.rotation.set(me.pitch, me.yaw, 0); }
     else {
       var cx = me.x + Math.sin(me.yaw) * 4, cz = me.z + Math.cos(me.yaw) * 4, cr = Math.hypot(cx, cz);
       if (cr > ROOM_R - 0.6) { cx *= (ROOM_R - 0.6) / cr; cz *= (ROOM_R - 0.6) / cr; }
