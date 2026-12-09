@@ -175,6 +175,8 @@ module.exports = function (io) {
       const seat = free.filter(s => s !== 'host').sort((a, b) => count(teamOf(a)) - count(teamOf(b)))[0] || free[0];
       if (!seat) return socket.emit('msg', 'الغرفة ممتلئة');
       add(room, socket, d.name, seat);
+      // 1v1: يبدأ الجيم على طول أول ما يكتمل اللاعبين
+      if (room.size === 1 && !room.started && TEAMS.every(t => count(t))) startGame(room);
       send(room);
     });
 
