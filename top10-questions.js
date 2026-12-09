@@ -1,4 +1,3 @@
-
 const topTenQuestions = [
   // 1-10 | الجغرافيا
   {
@@ -291,7 +290,7 @@ const topTenQuestions = [
   // 41-50 | دول وعواصم
   {
     id: 41, category: "دول", difficulty: 7,
-    question: "اذكر عشرة من الدول التي تقع عواصمها على نهر الدانوب",
+    question: "اذكر عشرة من الدول التي يمر بها أو يحدها نهر الدانوب",
     answers: ["النمسا","سلوفاكيا","المجر","كرواتيا","صربيا","بلغاريا","رومانيا","مولدوفا","أوكرانيا","ألمانيا"],
     source: "International Commission for the Protection of the Danube River",
     url: "https://www.icpdr.org/"
@@ -721,4 +720,12 @@ const topTenQuestions = [
   }
 ];
 
-console.log("عدد التحديات:", topTenQuestions.length);
+// أسئلة إجاباتها ناقصة أو غلط، ما تدخل اللعبة لين تتصلح (رقم السؤال = id)
+const SKIP = [10, 11, 30, 44, 45, 46, 61, 63, 70, 99];
+
+// السيرفر يقرأ q و a
+module.exports = topTenQuestions
+  .filter(x => !SKIP.includes(x.id) && x.answers.length === 10)
+  .map(x => ({ q: x.question, a: x.answers }));
+
+console.log("عدد أسئلة توب 10:", module.exports.length);
