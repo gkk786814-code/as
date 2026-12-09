@@ -59,23 +59,10 @@ input { width:100%; min-width:0; font:700 22px "Cairo",Tahoma,sans-serif; color:
 <body>
 <h1>توب 10</h1>
 
-<section class="view active" id="v-type">
+<section class="view active" id="v-wait">
   <div class="card">
-    <input id="name" maxlength="20" placeholder="اسمك" autocomplete="off">
-    <button class="big" id="solo">لعب فردي<small>تبدأ على طول</small></button>
-    <button class="big" id="group">لعب جماعي<small>مقدم وفريقين</small></button>
+    <p id="wait-text" role="status">جاري الدخول…</p>
     <button id="home">رجوع</button>
-  </div>
-</section>
-
-<section class="view" id="v-code">
-  <div class="card">
-    <button class="big" id="create-1v1">إنشاء غرفة 1v1<small>لاعبين، والمقدم اختياري</small></button>
-    <button class="big" id="create-2v2">إنشاء غرفة 2v2<small>مقدم وفريقين</small></button>
-    <p>أو ادخل بكود</p>
-    <input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters">
-    <button id="join">دخول الغرفة</button>
-    <button id="back">رجوع</button>
   </div>
 </section>
 
@@ -115,12 +102,8 @@ input { width:100%; min-width:0; font:700 22px "Cairo",Tahoma,sans-serif; color:
 <script>
 var $ = function (id) { return document.getElementById(id); };
 // لو مكتبة الاتصال ما تحمّلت نعلّم المستخدم بدل ما تعلق الصفحة
-if (!window.io) {
-  $('toast').textContent = 'السيرفر مو شغال: افتح اللعبة من رابط السيرفر';
-  $('toast').classList.add('show');
-}
 var socket = window.io ? io('/top10') : { on: function () {}, emit: function () {} };
-var state = null, picked = null, toastTimer, lastError = '';
+var state = null, picked = null, toastTimer;
 var NAMES = { red: 'الأحمر', blue: 'الأزرق', solo: 'نقاطك' };
 
 function show(v) {
@@ -144,36 +127,24 @@ function btn(text, fn, cls) {
   b.onclick = fn;
   return b;
 }
-function myName() {
-  var n = $('name').value.trim();
-  try { if (n) localStorage.setItem('playerName', n); } catch (e) {}
-  return n;
-}
-try { $('name').value = localStorage.getItem('playerName') || ''; } catch (e) {}
+// كل الاختيارات تجي من الصفحة الرئيسية
+var params = new URLSearchParams(location.search);
+var action = params.get('action');
+var playerName = (params.get('name') || '').trim();
+try { if (!playerName) playerName = localStorage.getItem('playerName') || ''; } catch (e) {}
+playerName = playerName.slice(0, 20);
 
-$('home').onclick = function () { location.href = '/'; };
-// ما نرسل شي وإحنا مو متصلين
-function ask(ev, data) {
-  if (!socket.connected) { toast('ما فيه اتصال بالسيرفر' + (lastError ? ' (' + lastError + ')' : '، انتظر شوي')); return; }
-  socket.emit(ev, data);
-}
-$('solo').onclick = function () { ask('solo', myName()); };
-$('group').onclick = function () {
-  if (!myName()) { toast('اكتب اسمك أول'); $('name').focus(); return; }
-  show('code');
-};
-$('back').onclick = function () { show('type'); };
-['1v1', '2v2'].forEach(function (m) {
-  $('create-' + m).onclick = function () { ask('create', { name: myName(), mode: m }); };
-});
-$('join').onclick = function () {
-  var code = $('code').value.trim().toUpperCase();
-  if (code.length !== 4) return toast('الكود 4 حروف');
-  ask('join', { code: code, name: myName() });
-};
+function goHome() { location.href = '/'; }
+function wait(text) { $('wait-text').textContent = text; show('wait'); }
+
+if (['solo', 'create', 'join'].indexOf(action) < 0) location.replace('/');
+else if (window.io) wait(action === 'create' ? 'جاري إنشاء الغرفة…' : 'جاري الدخول…');
+else wait('السيرفر مو شغال: افتح اللعبة من رابط السيرفر');
+
+$('home').onclick = goHome;
 $('start').onclick = function () { socket.emit('start'); };
 document.querySelectorAll('.leave').forEach(function (b) {
-  b.onclick = function () { socket.emit('leave'); state = null; show('type'); };
+  b.onclick = function () { socket.emit('leave'); goHome(); };
 });
 $('guess-form').onsubmit = function (e) {
   e.preventDefault();
@@ -245,14 +216,10 @@ function renderGame() {
   $('controls').replaceChildren.apply($('controls'), c);
 }
 
-// الاختيار اللي جاي من الصفحة الرئيسية (Solo / إنشاء / انضمام)
-var params = new URLSearchParams(location.search);
-var action = params.get('action');
-if (params.get('name')) $('name').value = params.get('name').slice(0, 20);
 socket.on('connect', function () {
-  if (action === 'solo') socket.emit('solo', myName());
-  else if (action === 'create') socket.emit('create', { name: myName(), mode: params.get('mode') });
-  else if (action === 'join') socket.emit('join', { code: params.get('code'), name: myName() });
+  if (action === 'solo') socket.emit('solo', playerName);
+  else if (action === 'create') socket.emit('create', { name: playerName, mode: params.get('mode') });
+  else if (action === 'join') socket.emit('join', { code: params.get('code'), name: playerName });
   if (action) history.replaceState(null, '', location.pathname);
   action = null;
 });
@@ -262,13 +229,15 @@ socket.on('state', function (s) {
   if (s.started) { show('game'); renderGame(); }
   else { show('lobby'); renderLobby(); }
 });
-socket.on('msg', toast);
-socket.on('connect_error', function (err) {
-  lastError = (err && err.message) || 'سبب غير معروف';
-  toast(lastError === 'Invalid namespace' ? 'السيرفر الشغال ما فيه توب 10، أعد تشغيله' : 'ما قدرنا نتصل بالسيرفر (' + lastError + ')');
+socket.on('msg', function (t) {
+  if (state) toast(t); else wait(t);
 });
-socket.on('closed', function () { state = null; show('type'); toast('صاحب الغرفة طلع، انحذفت الغرفة'); });
-socket.on('disconnect', function () { state = null; show('type'); toast('انقطع الاتصال'); });
+socket.on('connect_error', function (err) {
+  var why = (err && err.message) || 'سبب غير معروف';
+  wait(why === 'Invalid namespace' ? 'السيرفر الشغال ما فيه توب 10، أعد تشغيله' : 'ما فيه اتصال بالسيرفر (' + why + ')، تأكد إنه شغال');
+});
+socket.on('closed', function () { state = null; wait('صاحب الغرفة طلع، انحذفت الغرفة'); });
+socket.on('disconnect', function () { state = null; wait('انقطع الاتصال'); });
 </script>
 </body>
 </html>
