@@ -113,6 +113,7 @@ input[type=range] { width:110px; accent-color:var(--dark); }
 <script>
 // ================= الإعدادات =================
 var CHOOSE_MS = 15000, DRAW_MS = 80000, REVEAL_MS = 5000;
+var MIN_PLAYERS = 2, MAX_PLAYERS = 16;
 var WORDS = ['قهوة','جمل','سيارة','بيت','شمس','طيارة','سمكة','نخلة','ساعة','كرة','قمر','كتاب','تفاحة','مفتاح','دجاجة','جوال',
   'مظلة','نظارة','دراجة','ساعة يد','كرسي','طاولة','باب','شباك','قلم','مسطرة','حقيبة','حذاء','قبعة','موزة','بطيخ','جزر','برجر','بيتزا',
   'أسد','فيل','زرافة','قطة','كلب','حصان','عصفور','فراشة','نحلة','ثعبان','سلحفاة','حوت','قرش','عقرب','صاروخ','سفينة','قطار','هاتف',
@@ -135,7 +136,7 @@ var myId = 'p' + Math.random().toString(36).slice(2, 9);
 var players = {}; players[myId] = { id: myId, name: myName, look: look, score: 0 };
 // حالة اللعبة: المضيف هو اللي يديرها وكل الباقي يستقبلها
 var S = { phase:'lobby', order:[myId], hostId:isHost ? myId : null, turn:-1, drawerId:null, hint:'', deadline:0, guessed:{} };
-var secret = '', hostOpts = [], myWord = '', myOpts = [], revealWord = '', joined = isHost, closed = false;
+var secret = '', hostOpts = [], myWord = '', myOpts = [], revealWord = '', joined = isHost, closed = false, fullRoom = false, turnToken = 0;
 var strokes = [];
 
 // ================= وجه الشبح (2D) =================
@@ -188,6 +189,7 @@ if (bc) bc.onmessage = function (e) {
   switch (m.t) {
     case 'hello':
       if (!isHost) break;
+      if (!players[m.p.id] && S.order.length >= MAX_PLAYERS) { send({ t:'full', to:m.p.id }); break; }
       if (!players[m.p.id]) { players[m.p.id] = m.p; players[m.p.id].score = 0; S.order.push(m.p.id); addChat({ kind:'sys', text:m.p.name + ' دخل الغرفة' }); }
       send({ t:'strokes', to:m.p.id, list:strokes });
       sync();
@@ -199,6 +201,7 @@ if (bc) bc.onmessage = function (e) {
       if (S.phase === 'lobby' || S.phase === 'end') myWord = '';
       render();
       break;
+    case 'full': if (!isHost) { fullRoom = true; renderOverlay(); } break;
     case 'opts': myOpts = m.opts; render(); break;
     case 'pick': if (isHost && m.id === S.drawerId) hostPick(m.word); break;
     case 'guess': if (isHost) hostGuess(m.id, m.text); break;
@@ -224,12 +227,13 @@ function chatAll(c) { send({ t:'chat', c:c }); addChat(c); }
 
 function startGame() {
   if (!isHost) return;
-  if (S.order.length < 2) { addChat({ kind:'sys', text:'تحتاج لاعب ثاني على الأقل عشان تبدأ' }); return; }
+  if (S.order.length < MIN_PLAYERS) { addChat({ kind:'sys', text:'تحتاج ' + MIN_PLAYERS + ' لاعبين على الأقل — جرّب ➕ بوت أو 🧪 الجيم التجريبي' }); return; }
   Object.keys(players).forEach(function (id) { players[id].score = 0; });
   S.turn = -1; chatAll({ kind:'sys', text:'بدأت اللعبة! الدور بالترتيب من المضيف' });
   nextTurn();
 }
 function nextTurn() {
+  turnToken++;
   S.turn++; S.guessed = {}; secret = ''; revealWord = ''; myWord = ''; myOpts = [];
   strokes = []; clearBoard(false);
   if (S.turn >= S.order.length) { S.phase = 'end'; S.drawerId = null; S.deadline = 0; sync(); return; }
@@ -239,6 +243,7 @@ function nextTurn() {
   if (S.drawerId === myId) myOpts = hostOpts; else send({ t:'opts', to:S.drawerId, opts:hostOpts });
   chatAll({ kind:'sys', text:'دور ' + players[S.drawerId].name + ' يرسم' });
   sync();
+  botChoose();
 }
 function hostPick(word) {
   if (S.phase !== 'choose' || hostOpts.indexOf(word) < 0) return;
@@ -248,6 +253,7 @@ function hostPick(word) {
   S.phase = 'draw'; S.deadline = Date.now() + DRAW_MS; S.guessed = {};
   myOpts = [];
   sync();
+  botRound();
 }
 function hostGuess(id, text) {
   if (!players[id]) return;
@@ -265,6 +271,7 @@ function hostGuess(id, text) {
   }
 }
 function hostReveal() {
+  turnToken++;
   S.phase = 'reveal'; S.deadline = Date.now() + REVEAL_MS; revealWord = secret;
   send({ t:'reveal', word:secret });
   chatAll({ kind:'sys', text:'الكلمة كانت: ' + secret });
@@ -280,6 +287,74 @@ function hostLeave(id) {
   if (idx < S.turn) S.turn--;
   else if (idx === S.turn) { S.turn--; nextTurn(); return; }
   sync();
+}
+
+// ================= البوتات (للتجربة) =================
+var BOT_NAMES = ['سعد','نورة','فهد','ريم','خالد','لولوة','عبدالله','منال','تركي','هند','ماجد','شهد','بدر','جود','نايف'];
+var BOT_COLORS = ['#e9e4dc','#ffd6e0','#cfe8ff','#d9f2d9','#e6d9ff','#ffe9a8','#bdbdbd','#ff8fb1','#7ec8ff'];
+function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
+function addBot() {
+  if (!isHost || S.order.length >= MAX_PLAYERS) return false;
+  var used = S.order.map(function (i) { return players[i].name; });
+  var free = BOT_NAMES.filter(function (n) { return used.indexOf('بوت ' + n) < 0; });
+  var id = 'bot' + Math.random().toString(36).slice(2, 8);
+  var lk = { color:rnd(BOT_COLORS), hat:rnd(['none','none','cap','top','beanie','crown','party']), glasses:rnd(['none','none','sun','round','square']),
+    beard:rnd(['none','none','mustache','beard']), jacket:rnd(['none','none','#222222','#2b3a67','#7a1f2b','#1f4d3a']), extra:rnd(['none','none','none','headphones','bow','halo']) };
+  players[id] = { id:id, name:'بوت ' + (free.length ? rnd(free) : id.slice(3)), look:Object.assign({}, DEFAULT_LOOK, lk), score:0, bot:true };
+  S.order.push(id);
+  return true;
+}
+function removeBot() {
+  var ids = S.order.filter(function (i) { return players[i] && players[i].bot; });
+  if (ids.length) hostLeave(ids[ids.length - 1]);
+}
+function startDemo() {
+  if (!isHost) return;
+  while (S.order.length < 4 && addBot()) {}
+  startGame();
+}
+function botChoose() {
+  var d = players[S.drawerId]; if (!d || !d.bot) return;
+  var tk = turnToken;
+  setTimeout(function () { if (tk === turnToken && S.phase === 'choose') hostPick(rnd(hostOpts)); }, 1200 + Math.random() * 1500);
+}
+function dense(w) {
+  var out = [];
+  for (var i = 1; i < w.length; i++) {
+    var a = w[i - 1], b = w[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12));
+    for (var j = 0; j <= n; j++) out.push({ x:a[0] + (b[0] - a[0]) * j / n, y:a[1] + (b[1] - a[1]) * j / n });
+  }
+  return out;
+}
+function botShape() {
+  var k = Math.floor(Math.random() * 4), w = [], i;
+  if (k === 0) { for (i = 0; i <= 40; i++) w.push([500 + 190 * Math.cos(i / 40 * Math.PI * 2), 320 + 190 * Math.sin(i / 40 * Math.PI * 2)]); }
+  else if (k === 1) w = [[300,170],[700,170],[700,470],[300,470],[300,170]];
+  else if (k === 2) w = [[300,470],[300,260],[500,110],[700,260],[700,470],[300,470]];
+  else { for (i = 0; i <= 5; i++) { var a = -Math.PI / 2 + i * 4 * Math.PI / 5; w.push([500 + 210 * Math.cos(a), 330 + 210 * Math.sin(a)]); } }
+  return dense(w);
+}
+function botDraw(tk) {
+  var pts = botShape(), i = 1, c = rnd(COLORS);
+  var iv = setInterval(function () {
+    if (tk !== turnToken || S.phase !== 'draw' || i >= pts.length) { clearInterval(iv); return; }
+    drawSeg(pts[i - 1], pts[i], c, 8, false); i++;
+  }, 35);
+}
+function botRound() {
+  var tk = turnToken, d = players[S.drawerId];
+  if (d && d.bot) botDraw(tk);
+  S.order.forEach(function (id) {
+    var p = players[id]; if (!p || !p.bot || id === S.drawerId) return;
+    if (Math.random() < 0.6) setTimeout(function () {
+      if (tk !== turnToken || S.phase !== 'draw' || !players[id]) return;
+      var w = rnd(WORDS); if (w !== secret) hostGuess(id, w);
+    }, 3000 + Math.random() * 12000);
+    if (Math.random() < 0.8) setTimeout(function () {
+      if (tk !== turnToken || S.phase !== 'draw' || !players[id]) return;
+      hostGuess(id, secret);
+    }, 7000 + Math.random() * (DRAW_MS - 22000));
+  });
 }
 setInterval(function () {
   if (!isHost) return;
@@ -345,7 +420,7 @@ function renderPlayers() {
     var p = players[id]; if (!p) return;
     var d = document.createElement('div');
     d.className = 'pl' + (id === myId ? ' me' : '') + (S.drawerId === id && (S.phase === 'choose' || S.phase === 'draw') ? ' drawing' : '') + (S.guessed[id] ? ' done' : '');
-    var badge = id === S.hostId ? '👑' : '';
+    var badge = id === S.hostId ? '👑' : (p.bot ? '🤖' : '');
     if (S.drawerId === id && (S.phase === 'choose' || S.phase === 'draw')) badge = '✏️';
     else if (S.guessed[id]) badge = '✅';
     d.innerHTML = (badge ? '<span class="bd">' + badge + '</span>' : '') + '<div class="face">' + faceSVG(p.look, id) + '</div><div class="info"><div class="nm">' + esc(p.name) + '</div><div class="sc">' + p.score + ' نقطة</div></div>';
@@ -362,11 +437,13 @@ function renderOverlay() {
   var h = '', show = true;
   if (closed) {
     h = '<h2>المضيف طلع</h2><p>انتهت الغرفة</p><button class="btn big" id="ov-exit">رجوع للقائمة</button>';
+  } else if (fullRoom) {
+    h = '<h2>الغرفة ممتلئة</h2><p>الحد الأقصى ' + MAX_PLAYERS + ' لاعب</p><button class="btn big" id="ov-exit">رجوع للقائمة</button>';
   } else if (!joined) {
     h = '<h2>جاري الدخول…</h2><p>ندوّر على الغرفة ' + roomCode + '</p>';
   } else if (S.phase === 'lobby') {
-    h = '<h2>غرفة الانتظار</h2><p>اللاعبين: ' + S.order.length + '<br>شارك الكود <b style="direction:ltr;display:inline-block;letter-spacing:4px">' + roomCode + '</b> مع أصحابك</p>' +
-      (isHost ? '<button class="btn big" id="ov-start">ابدأ اللعبة</button>' : '<p>ننتظر ' + nm(S.hostId) + ' (المضيف) يبدأ اللعبة…</p>');
+    h = '<h2>غرفة الانتظار</h2><p>اللاعبين: ' + S.order.length + ' / ' + MAX_PLAYERS + ' (الحد الأدنى ' + MIN_PLAYERS + ')<br>شارك الكود <b style="direction:ltr;display:inline-block;letter-spacing:4px">' + roomCode + '</b> مع أصحابك</p>' +
+      (isHost ? '<div class="wopts"><button class="btn big" id="ov-start">ابدأ اللعبة</button><button class="btn big" id="ov-demo">🧪 جيم تجريبي</button></div><div class="wopts"><button class="btn" id="ov-addbot">➕ بوت</button><button class="btn" id="ov-rmbot">➖ بوت</button></div>' : '<p>ننتظر ' + nm(S.hostId) + ' (المضيف) يبدأ اللعبة…</p>');
   } else if (S.phase === 'choose') {
     if (amDrawer()) h = '<h2>اختر كلمة ترسمها</h2><div class="wopts">' + myOpts.map(function (w) { return '<button class="wopt" data-w="' + esc(w) + '">' + esc(w) + '</button>'; }).join('') + '</div>';
     else h = '<h2>' + nm(S.drawerId) + '</h2><p>يختار كلمة من كلمتين…</p>';
@@ -389,6 +466,9 @@ ov.addEventListener('click', function (e) {
     return;
   }
   if (e.target.id === 'ov-start') startGame();
+  if (e.target.id === 'ov-demo') startDemo();
+  if (e.target.id === 'ov-addbot') { addBot(); sync(); }
+  if (e.target.id === 'ov-rmbot') removeBot();
   if (e.target.id === 'ov-exit') location.href = '/index.html';
 });
 function renderTools() {
@@ -412,7 +492,7 @@ if (isHost) {
   addChat({ kind:'sys', text:'أنت المضيف 👑 — ابدأ اللعبة لما يكتمل اللاعبين' });
 } else {
   send({ t:'hello', p:players[myId] });
-  setTimeout(function () { if (!joined) { closed = true; renderOverlay(); ovbox.innerHTML = '<h2>الغرفة مو موجودة</h2><p>تأكد من الكود ' + roomCode + '</p><button class="btn big" id="ov-exit">رجوع</button>'; ov.classList.add('show'); } }, 1800);
+  setTimeout(function () { if (!joined && !fullRoom) { closed = true; renderOverlay(); ovbox.innerHTML = '<h2>الغرفة مو موجودة</h2><p>تأكد من الكود ' + roomCode + '</p><button class="btn big" id="ov-exit">رجوع</button>'; ov.classList.add('show'); } }, 1800);
 }
 </script>
 </body>
