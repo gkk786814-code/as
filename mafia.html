@@ -203,7 +203,7 @@ body.mobile #deathFx { font-size:56px; }
     <b>الحركة:</b> W A S D • <b>ركض:</b> Shift • <b>نقز:</b> Space<br>
     <b>جلوس/قيام:</b> U • <b>المنظور:</b> V • <b>بطاقتك:</b> C<br>
     <b>الماوس:</b> G يحرره ويقفله • <b>القائمة:</b> Esc • <b>شات المافيا:</b> Enter<br>
-    <b>تعفن دماغ:</b> B (للمتفرج والكابتن) • <b>تصغير اللوحات:</b> اضغط على عنوانها<br>
+    <b>المتفرج (بعد ما تنقتل):</b> Space فوق • X تحت • B تعفن دماغ • <b>تصغير اللوحات:</b> اضغط على عنوانها<br>
     <b>الأدوار:</b> المافيا يذبحون، الدكتور يحمي، الشايب يسأل عن لاعب، والمواطنين يكشفون المافيا بالنقاش والتصويت.
   </div>
   <button class="mbtn hide" id="mBrain">🧠 تعفن دماغ</button>
@@ -516,7 +516,8 @@ body.mobile #deathFx { font-size:56px; }
   function fmtT(sc) { var m = Math.floor(sc / 60), r = sc % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
   function phaseSec(p) { return { elder: TURN_SEC, mafia: TURN_SEC, doctor: TURN_SEC, night: 4, dawn: 6, meeting: G.cfg.meet, vote: VOTE_SEC, result: 6 }[p] || 0; }
   // mvotes: اختيارات المافيا { idللاعب: رقم الضحية }
-  var G = { phase: 'lobby', dealt: false, players: [], night: {}, news: '', forceRole: params.get('role'), captain: 0, host: isHost, test: false, mchat: [], mvotes: {}, votes: {}, timer: 0, winner: null, winMsg: '', cfg: { meet: 120 } };
+  // forceRole: للمطورين فقط (?dev=1&role=mafia) عشان ما أحد يغش بالرابط
+  var G = { phase: 'lobby', dealt: false, players: [], night: {}, news: '', forceRole: DEV ? params.get('role') : null, captain: 0, host: isHost, test: false, mchat: [], mvotes: {}, votes: {}, timer: 0, winner: null, winMsg: '', cfg: { meet: 120 } };
 
   var me = { x: 0, y: 0, z: 12, vy: 0, yaw: 0, pitch: 0, fp: params.get('view') !== '3', onGround: true, seat: -1, sit: 0, tw: null };
   var player = makeCharacter(skin, 0); scene.add(player);
@@ -555,6 +556,8 @@ body.mobile #deathFx { font-size:56px; }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function alive() { return G.players.filter(function (p) { return p.alive; }); }
   function myP() { return G.players[0]; }
+  // المتفرج: انقتل واللعبة ما خلصت (إذا خلصت الكل يرجع طبيعي وينزل للأرض)
+  function isSpec() { return G.dealt && !myP().alive && G.phase !== 'end'; }
 
   function deal() {
     layoutSeats();   // كراسي بعدد اللاعبين بالضبط
@@ -682,6 +685,7 @@ body.mobile #deathFx { font-size:56px; }
   }
   var ROLE_ORDER = ['elder', 'doctor', 'mafia', 'citizen'];
   function cycleRole() {
+    if (!G.test) return;   // التبديل لوضع التجربة بس
     var m = myP(), nx = ROLE_ORDER[(ROLE_ORDER.indexOf(m.role) + 1) % 4];
     var o = G.players.filter(function (p) { return p !== m && p.role === nx; })[0];
     if (o) o.role = m.role; m.role = nx;
@@ -896,9 +900,9 @@ body.mobile #deathFx { font-size:56px; }
     $('endTestBtn').classList.toggle('hide', !(G.test || G.phase === 'end'));
     $('roleBtn').classList.toggle('hide', !(G.test && G.dealt));
     $('testBadge').classList.toggle('hide', !G.test);
-    var deadMe = G.dealt && !myP().alive;
-    $('brainBtn').classList.toggle('hide', !(G.host || deadMe));
-    $('mBrain').classList.toggle('hide', !(G.host || deadMe));
+    var deadMe = isSpec();   // تعفن الدماغ للمتفرج فقط (حتى الكابتن ما يستخدمه إلا إذا انقتل)
+    $('brainBtn').classList.toggle('hide', !deadMe);
+    $('mBrain').classList.toggle('hide', !deadMe);
     $('dieBtn').classList.toggle('hide', !(G.test && G.dealt));
     $('dieBtn').firstChild.textContent = myP().alive ? '💀 موّتني (تجربة) ' : '😇 أحيني ';
   }
@@ -1038,13 +1042,13 @@ body.mobile #deathFx { font-size:56px; }
     if (e.code === 'KeyN') nextPhase();
     if (e.code === 'KeyR') startGame();
     if (e.code === 'KeyC' && G.dealt) showCard();
-    if (e.code === 'KeyB' && (G.host || (G.dealt && !myP().alive))) openBrain();
+    if (e.code === 'KeyB' && isSpec()) openBrain();
     if (e.code === 'KeyK' && G.test && G.dealt) $('dieBtn').click();
   });
   addEventListener('keyup', function (e) { keys[e.code] = false; });
   addEventListener('contextmenu', function (e) { if (!(e.target && e.target.tagName === 'INPUT')) e.preventDefault(); });   // ما يفتح قائمة المتصفح بالكليك اليمين
   canvas.addEventListener('click', function () { if (G.dealt) lockPtr(); });
-  // ===== تعفن دماغ: فلابي بيرد (للمتفرج وللكابتن) =====
+  // ===== تعفن دماغ: فلابي بيرد (للمتفرج فقط) =====
   var bird = null, bestBird = 0, bt = 0, birdCtx = null, BW = 320, BH = 480, GROUND = 440, PIPE_W = 54, GAP = 135;
   try { bestBird = +localStorage.getItem('birdBest') || 0; } catch (e) {}
   function birdReset() { bird = { y: 200, vy: 0, pipes: [], t: 0, score: 0, dead: false, deadT: 0, started: false, x0: 0, spawn: 1.2 }; }
@@ -1096,7 +1100,7 @@ body.mobile #deathFx { font-size:56px; }
     birdStep(dt); birdDraw(); requestAnimationFrame(birdLoop);
   }
   function openBrain() {
-    if (brainOpen) return;
+    if (brainOpen || !isSpec()) return;
     if (menuOpen) { menuOpen = false; $('menu').classList.add('hide'); }
     softUnlock(); keys = {}; brainOpen = true; $('brain').classList.remove('hide');
     birdReset(); bt = performance.now(); requestAnimationFrame(birdLoop);
@@ -1133,6 +1137,7 @@ body.mobile #deathFx { font-size:56px; }
   $('brainX').addEventListener('click', closeBrain);
   $('brainCv').addEventListener('pointerdown', function (e) { e.preventDefault(); flap(); });
   $('dieBtn').addEventListener('click', function () {   // تجربة الموت (وضع التجربة بس)
+    if (!G.test) return;
     var p = myP(); p.alive = !p.alive; applyPhase(); refreshUI();
     toast(p.alive ? '😇 رجعت للحياة' : '💀 مت — هذا وضع المتفرج');
   });
@@ -1165,7 +1170,7 @@ body.mobile #deathFx { font-size:56px; }
     return best;
   }
   function trySit() {
-    if (G.dealt && !myP().alive) return toast('👻 أنت متفرج');
+    if (isSpec()) return toast('👻 أنت متفرج');
     var i = nearestSeat(); if (i < 0) return toast(G.dealt ? '🪑 قرّب من كرسيك' : '🪑 قرّب من كرسي فاضي');
     me.tw = { fx: me.x, fz: me.z, tx: SEATS[i].x, tz: SEATS[i].z, t: 0, fy: me.yaw, ty: seatYaw(i), fp: me.pitch, tp: 0.15 };
     me.seat = i; me.vy = 0;
@@ -1235,14 +1240,17 @@ body.mobile #deathFx { font-size:56px; }
   var last = performance.now(), jcoy = 0, hintT = 0, camMode = params.get('cam');
   function frame(now) {
     var dt = Math.min((now - last) / 1000, 0.05); last = now;
-    var spec = G.dealt && !myP().alive;   // المقتول يصير متفرج: يطير بحرية وما يتدخل
+    var spec = isSpec();   // المقتول يصير متفرج: يطير بحرية وينزل تحت، وإذا خلصت اللعبة يرجع طبيعي
     if (spec !== specOn) {
       specOn = spec; $('tdown').style.display = spec ? 'block' : 'none'; updateButtons();
       if (spec) {
         me.seat = -1; me.tw = null; me.y = Math.max(me.y, 1.2);
         var fx = $('deathFx'); fx.classList.remove('hide'); fx.style.animation = 'none'; void fx.offsetWidth; fx.style.animation = '';
         setTimeout(function () { fx.classList.add('hide'); }, 2400);
-      } else { me.y = 0; me.vy = 0; }
+      } else {
+        me.vy = 0; me.onGround = false; closeBrain();   // الجاذبية تنزّله للأرض بشكل طبيعي
+        if (G.phase === 'end') toast('🏁 انتهت اللعبة — الكل نزل للأرض');
+      }
     }
     var f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     var s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -1275,8 +1283,12 @@ body.mobile #deathFx { font-size:56px; }
     jcoy = me.onGround ? 0.1 : jcoy - dt; me.jumpBuf = (me.jumpBuf || 0) - dt;
     if (jumpHeld && me.seat < 0) me.jumpBuf = 0.12;
     if (me.seat < 0 && !me.tw && me.jumpBuf > 0 && jcoy > 0) { me.vy = JUMP_V; me.onGround = false; jcoy = 0; me.jumpBuf = 0; }
-    if (spec) { me.vy = 0; me.onGround = false; me.y = clamp(me.y + (((keys.Space || jumpHeld) ? 1 : 0) - ((keys.KeyX || downHeld) ? 1 : 0)) * 5 * dt, 0.3, 8); }
-    else {
+    if (spec) {
+      // المتفرج يطير: Space فوق، X تحت (ينزل لين الأرض)، وما يدخل في الطاولة
+      me.vy = 0; me.onGround = false;
+      me.y = clamp(me.y + (((keys.Space || jumpHeld) ? 1 : 0) - ((keys.KeyX || downHeld) ? 1 : 0)) * 5 * dt, groundAt(me.x, me.z), 8);
+      if (me.y < TABLE.h + 0.3) pushOutTable(me, R);
+    } else {
       me.vy = Math.max(me.vy - GRAV * dt, -30); me.y += me.vy * dt;
       var gh = groundAt(me.x, me.z);
       if (me.y <= gh) { me.y = gh; me.vy = 0; me.onGround = true; } else me.onGround = false;
@@ -1287,7 +1299,7 @@ body.mobile #deathFx { font-size:56px; }
     if (!me.fp) pose(player.userData, moving && me.onGround ? Math.sin(now / 1000 * (speed > 5 ? 12 : 8)) * 0.7 : 0, me.sit);
 
     remotes.forEach(function (b) {
-      var qq = G.players[b.idx]; b.g.visible = !(G.dealt && qq && !qq.alive);   // المقتول يختفي
+      var qq = G.players[b.idx]; b.g.visible = !(G.dealt && qq && !qq.alive && G.phase !== 'end');   // المقتول يختفي، وفي النهاية الكل يظهر
       var seated = G.dealt && b.seatIdx !== undefined;
       if (seated) { b.tx = SEATS[b.seatIdx].x; b.tz = SEATS[b.seatIdx].z; }
       var dx = b.tx - b.x, dz = b.tz - b.z, d = Math.hypot(dx, dz), sw = 0;
