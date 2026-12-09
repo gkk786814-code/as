@@ -44,7 +44,13 @@ body { font-family:"Cairo", Tahoma, Arial, sans-serif; color:var(--ink); backgro
 .pl.me .nm, .pl.done .nm { color:var(--ink); }
 .pl .sc { font-weight:700; font-size:15px; color:#ffe9a8; }
 .pl.me .sc, .pl.done .sc { color:var(--dark); }
-.pl .bd { position:absolute; top:-8px; left:-6px; font-size:20px; z-index:2; }
+.pl .bd { position:absolute; top:-9px; left:-7px; width:24px; height:24px; z-index:2; border-radius:50%; background:#fff8ee; border:2px solid var(--line); display:flex; align-items:center; justify-content:center; }
+.pl .bd svg { width:15px; height:15px; }
+.bd.crown { color:#c78a00; } .bd.bot { color:#4a6fa8; } .bd.pencil { color:var(--dark); } .bd.check { color:#1f7a3a; }
+.ic { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.ic .f { fill:currentColor; }
+.tag .ic { width:18px; height:18px; vertical-align:-3px; }
+#msgs .ic { width:18px; height:18px; vertical-align:-3px; stroke-width:3; }
 
 /* ===== المنطقة الرئيسية ===== */
 #main { flex:1; min-width:0; direction:rtl; display:flex; flex-direction:column; padding:10px 14px; gap:8px; }
@@ -59,7 +65,8 @@ body { font-family:"Cairo", Tahoma, Arial, sans-serif; color:var(--ink); backgro
 .btn.big { font-size:28px; padding:10px 34px; border-radius:20px; }
 .btn:disabled { opacity:.5; cursor:default; }
 
-#cwrap { position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+#stage { flex:1; min-height:0; display:flex; direction:ltr; gap:10px; }
+#cwrap { position:relative; flex:1; min-width:0; min-height:0; direction:rtl; display:flex; align-items:center; justify-content:center; }
 canvas { background:#fff; border:5px solid var(--line); border-radius:18px; touch-action:none; max-width:100%; max-height:100%; box-shadow:0 8px 0 rgba(107,58,30,.3); }
 canvas.can { cursor:crosshair; }
 #ov { position:absolute; inset:0; display:none; align-items:center; justify-content:center; padding:14px; }
@@ -75,13 +82,26 @@ canvas.can { cursor:crosshair; }
 .rank .row .nm { flex:1; text-align:right; font-weight:700; font-size:20px; }
 .rank .row .sc { font-weight:700; font-size:20px; color:#ffe9a8; }
 
-#tools { display:none; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
+/* شريط الأدوات: عمودي على اليسار، أيقونات مرسومة */
+#tools { flex:none; width:136px; display:none; flex-direction:column; align-items:center; gap:10px; padding:8px 6px; direction:rtl; overflow-y:auto;
+  background:var(--wood); border:3px solid var(--line); border-radius:16px; }
 #tools.on { display:flex; }
-#tbox { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
-#tbox .btn { padding:2px 12px; font-size:17px; }
-.sw { width:34px; height:34px; border-radius:50%; border:3px solid var(--ink); cursor:pointer; }
-.sw.on { outline:4px solid var(--dark); outline-offset:2px; }
-input[type=range] { width:110px; accent-color:var(--dark); }
+#tbox { display:flex; flex-direction:column; gap:5px; }
+.tl { width:42px; height:42px; padding:0; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--ink);
+  background:#fff8ee; border:3px solid var(--line); border-radius:12px; }
+.tl:hover { background:#ffe9a8; }
+.tl.on { background:#ffd34d; box-shadow:0 0 0 3px #fff; }
+.tl svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.tl svg .f { fill:currentColor; }
+#cols { display:grid; grid-template-columns:repeat(4,24px); gap:8px; justify-content:center; padding:6px 2px; }
+.sw { position:relative; width:24px; height:24px; padding:0; border-radius:50%; border:2px solid var(--ink); cursor:pointer; transition:transform .12s; }
+.sw.on { transform:scale(1.4); z-index:2; box-shadow:0 0 0 2px #fff, 0 3px 6px rgba(0,0,0,.45); }
+.sw.custom { display:block; overflow:hidden; background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); }
+.sw.custom::after { content:""; position:absolute; inset:6px; border-radius:50%; background:var(--cc,#fff); border:1px solid rgba(0,0,0,.45); pointer-events:none; }
+.sw.custom input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; border:0; padding:0; }
+input[type=range] { width:100px; accent-color:var(--dark); }
+.medal { flex:none; width:26px; height:26px; border-radius:50%; background:#8c5230; color:#fff; font:700 15px "Cairo",sans-serif; display:flex; align-items:center; justify-content:center; border:2px solid rgba(255,255,255,.6); }
+.medal.m1 { background:#f2c230; color:#4a2c1a; } .medal.m2 { background:#c3c9d1; color:#4a2c1a; } .medal.m3 { background:#c98a4b; color:#fff; }
 
 /* ===== الشات تحت ===== */
 #chat { flex:none; height:150px; display:flex; flex-direction:column; background:rgba(60,30,12,.12); border:3px solid var(--line); border-radius:16px; overflow:hidden; }
@@ -97,7 +117,10 @@ input[type=range] { width:110px; accent-color:var(--dark); }
   #side { width:128px; padding:8px 6px; } .pl { padding:4px; gap:6px; } .pl .face { width:38px; height:38px; } .pl .nm { font-size:14px; } .pl .sc { font-size:12px; } #side h3 { font-size:20px; }
   #word { font-size:26px; } .tag { font-size:14px; padding:2px 8px; } #chat { height:130px; } #msgs { font-size:15px; }
   #ovbox { padding:14px 16px; } #ovbox h2 { font-size:28px; } #ovbox p { font-size:17px; } .wopt { font-size:30px; padding:6px 22px; }
-  #tbox .btn { font-size:14px; padding:2px 8px; } .sw { width:28px; height:28px; }
+  #stage { gap:6px; } #tools { width:92px; padding:6px 4px; gap:8px; }
+  .tl { width:34px; height:34px; border-radius:10px; } .tl svg { width:22px; height:22px; }
+  #cols { grid-template-columns:repeat(3,20px); gap:7px; } .sw { width:20px; height:20px; } .sw.custom::after { inset:4px; }
+  input[type=range] { width:74px; }
 }
 </style>
 </head>
@@ -108,18 +131,20 @@ input[type=range] { width:110px; accent-color:var(--dark); }
     <div id="top">
       <span class="tag">الغرفة: <b id="code">----</b></span>
       <span id="word"></span>
-      <span class="tag" id="timer">⏱ --</span>
+      <span class="tag" id="timer"></span>
       <button class="btn" id="back">خروج</button>
     </div>
-    <div id="cwrap">
-      <canvas id="cv" width="1000" height="640"></canvas>
-      <div id="ov"><div id="ovbox"></div></div>
-    </div>
-    <div id="tools">
-      <span id="tbox"></span>
-      <span id="cols" style="display:flex;gap:8px"></span>
-      <input type="range" id="size" min="2" max="40" value="8" aria-label="حجم الفرشاة">
-      <button class="btn" id="clear">مسح</button>
+    <div id="stage">
+      <div id="tools">
+        <div id="tbox"></div>
+        <div id="cols"></div>
+        <input type="range" id="size" min="2" max="40" value="8" aria-label="حجم الفرشاة" title="حجم الفرشاة">
+        <button class="tl" id="clear" title="مسح الكل" aria-label="مسح الكل"></button>
+      </div>
+      <div id="cwrap">
+        <canvas id="cv" width="1000" height="640"></canvas>
+        <div id="ov"><div id="ovbox"></div></div>
+      </div>
     </div>
     <div id="chat">
       <div id="msgs"></div>
@@ -221,7 +246,8 @@ function faceSVG(lk0, id) {
   // ظل جانبي ولمعة على الجسم
   g += '<g clip-path="url(#' + cid + ')"><rect x="30" y="0" width="140" height="320" fill="url(#sh' + id + ')"/>' +
     '<ellipse cx="76" cy="74" rx="17" ry="26" fill="url(#hl' + id + ')" transform="rotate(-18 76 74)"/></g>';
-  // العيون مع لمعة
+  // العيون مع لمعة (الوجه ملتفت لليمين)
+  g += '<g transform="translate(15 0)">';
   g += '<ellipse cx="82" cy="100" rx="8" ry="12" fill="url(#ey' + id + ')"/><ellipse cx="118" cy="100" rx="8" ry="12" fill="url(#ey' + id + ')"/>' +
     '<circle cx="79.5" cy="95" r="2.8" fill="#fff" opacity=".9"/><circle cx="115.5" cy="95" r="2.8" fill="#fff" opacity=".9"/>';
   if (lk.glasses === 'sun') g += '<path d="M64 90 H98 V108 Q98 116 90 116 H72 Q64 116 64 108 Z M102 90 H136 V108 Q136 116 128 116 H110 Q102 116 102 108 Z" fill="#111"/><path d="M68 94 H84 M106 94 H122" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/>';
@@ -232,6 +258,7 @@ function faceSVG(lk0, id) {
   if (lk.beard === 'long') g += '<path d="M66 116 Q100 250 134 116 Q100 144 66 116 Z" fill="#3a2a1a"/>';
   if (lk.beard === 'goatee') g += '<path d="M88 144 Q100 176 112 144 Q100 150 88 144 Z" fill="#3a2a1a"/>';
   if (lk.beard === 'mustache' || lk.beard === 'beard' || lk.beard === 'long') g += '<path d="M76 122 Q88 112 100 120 Q112 112 124 122 Q112 132 100 126 Q88 132 76 122 Z" fill="#3a2a1a"/>';
+  g += '</g>';
   if (lk.extra === 'headphones') g += ol('M46 104 Q46 30 100 30 Q154 30 154 104', '#222', 8) + fp('M36 88 H56 V126 H36 Z', '#e0574a') + fp('M144 88 H164 V126 H144 Z', '#e0574a');
   if (lk.extra === 'halo') g += '<ellipse cx="100" cy="26" rx="34" ry="9" fill="none" stroke="#ffd34d" stroke-width="7"/><ellipse cx="96" cy="24" rx="26" ry="5" fill="none" stroke="#fff6c2" stroke-width="2.5" opacity=".8"/>';
   if (lk.extra === 'horns') g += fp('M62 66 Q44 36 64 16 Q64 46 82 58 Z', '#c0392b') + fp('M138 66 Q156 36 136 16 Q136 46 118 58 Z', '#c0392b');
@@ -247,6 +274,25 @@ function faceSVG(lk0, id) {
   return '<svg viewBox="35 -28 130 190" aria-hidden="true"><defs>' + defs + '</defs>' + g + '</svg>';
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+
+// ================= أيقونات مرسومة (SVG) =================
+var IC = {
+  pen:'<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/>',
+  line:'<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.6" class="f"/><circle cx="19" cy="5" r="1.6" class="f"/>',
+  rect:'<rect x="4" y="6" width="16" height="12" rx="1.5"/>',
+  rectf:'<rect x="4" y="6" width="16" height="12" rx="1.5" class="f"/>',
+  circ:'<circle cx="12" cy="12" r="8"/>',
+  circf:'<circle cx="12" cy="12" r="8" class="f"/>',
+  fill:'<path d="M5.5 12.5L11 7l6 6-5.5 5.5a2 2 0 0 1-2.8 0L5.5 15.3a2 2 0 0 1 0-2.8z"/><path d="M11 7L8.5 4.5"/><path d="M19 14.5c1.2 1.7 1.8 2.8 1.8 3.5a1.8 1.8 0 0 1-3.6 0c0-.7.6-1.8 1.8-3.5z" class="f"/>',
+  eraser:'<path d="M3.5 15.5l9-9a2 2 0 0 1 2.8 0l4.2 4.2a2 2 0 0 1 0 2.8L13 19.5H8z"/><path d="M8 19.5h12"/><path d="M9 10.5l5.5 5.5"/>',
+  clear:'<path d="M5 7h14"/><path d="M9 7V4.5h6V7"/><path d="M7 7l1 13h8l1-13"/><path d="M10 11v6M14 11v6"/>',
+  crown:'<path d="M3 18L2 8l5 4 5-7 5 7 5-4-1 10z" class="f"/>',
+  bot:'<rect x="5" y="8" width="14" height="10" rx="2.5"/><circle cx="9.5" cy="13" r="1.3" class="f"/><circle cx="14.5" cy="13" r="1.3" class="f"/><path d="M12 8V5"/>',
+  pencil:'<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4.5l3 1.8"/><path d="M9.5 3h5"/>'
+};
+function icon(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
 
 // ================= الاتصال (قناة المتصفح للتجربة - بدّلها بالسيرفر لاحقًا) =================
 var bc = null;
@@ -309,7 +355,7 @@ function chatAll(c) { send({ t:'chat', c:c }); addChat(c); }
 
 function startGame() {
   if (!isHost) return;
-  if (S.order.length < MIN_PLAYERS) { addChat({ kind:'sys', text:'تحتاج ' + MIN_PLAYERS + ' لاعبين على الأقل — جرّب ➕ بوت أو 🧪 الجيم التجريبي' }); return; }
+  if (S.order.length < MIN_PLAYERS) { addChat({ kind:'sys', text:'تحتاج ' + MIN_PLAYERS + ' لاعبين على الأقل — جرّب + بوت أو الجيم التجريبي' }); return; }
   Object.keys(players).forEach(function (id) { players[id].score = 0; });
   S.turn = -1; chatAll({ kind:'sys', text:'بدأت اللعبة! الدور بالترتيب من المضيف' });
   nextTurn();
@@ -448,8 +494,8 @@ setInterval(function () {
 
 // ================= الرسم =================
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-var COLORS = ['#222222', '#e0574a', '#4a7fe0', '#2f9e6b', '#f2c230', '#7b4fd6', '#ff8fb1', '#9a5a2c'];
-var TOOLS = [['pen','✏️ قلم'], ['line','📏 خط'], ['rect','▭ مربع'], ['rectf','■ مربع ممتلئ'], ['circ','◯ دائرة'], ['circf','⬤ دائرة ممتلئة'], ['fill','🪣 دلو'], ['eraser','🧽 ممحاة']];
+var COLORS = ['#222222', '#7a7a7a', '#e0574a', '#ff8a3d', '#f2c230', '#9bd23c', '#2f9e6b', '#19b5b0', '#4a7fe0', '#1f3d99', '#7b4fd6', '#d94fbf', '#ff8fb1', '#9a5a2c', '#f4d9b0'];
+var TOOLS = [['pen','قلم'], ['line','خط مستقيم'], ['rect','مربع فاضي'], ['rectf','مربع ممتلئ'], ['circ','دائرة فاضية'], ['circf','دائرة ممتلئة'], ['fill','دلو تعبئة'], ['eraser','ممحاة']];
 var color = COLORS[0], tool = 'pen', drawing = false, last = null, start = null;
 var snap = document.createElement('canvas'); snap.width = cv.width; snap.height = cv.height;
 var snapCtx = snap.getContext('2d');
@@ -539,31 +585,39 @@ cv.addEventListener('pointercancel', function () { if (drawing && isShape(tool))
 var tbox = document.getElementById('tbox');
 function setTool(t) {
   tool = t;
-  tbox.querySelectorAll('.btn').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+  tbox.querySelectorAll('.tl').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
 }
 TOOLS.forEach(function (t) {
-  var b = document.createElement('button'); b.className = 'btn'; b.dataset.t = t[0]; b.textContent = t[1];
+  var b = document.createElement('button'); b.className = 'tl'; b.dataset.t = t[0]; b.title = t[1]; b.setAttribute('aria-label', t[1]); b.innerHTML = icon(t[0]);
   b.onclick = function () { setTool(t[0]); };
   tbox.appendChild(b);
 });
 setTool('pen');
 
 var colsBox = document.getElementById('cols');
+function pickSw(el) {
+  document.querySelectorAll('.sw').forEach(function (x) { x.classList.remove('on'); }); el.classList.add('on');
+  if (tool === 'eraser') setTool('pen');
+}
 COLORS.forEach(function (c, i) {
-  var b = document.createElement('button'); b.className = 'sw' + (i === 0 ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', c);
-  b.onclick = function () {
-    color = c; if (tool === 'eraser') setTool('pen');
-    document.querySelectorAll('.sw').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on');
-  };
+  var b = document.createElement('button'); b.className = 'sw' + (i === 0 ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', c); b.title = c;
+  b.onclick = function () { color = c; pickSw(b); };
   colsBox.appendChild(b);
 });
+// لون حر: أي لون تبغاه من منتقي الألوان
+var cust = document.createElement('label'); cust.className = 'sw custom'; cust.title = 'لون حر';
+var ci = document.createElement('input'); ci.type = 'color'; ci.value = '#ff0000'; ci.setAttribute('aria-label', 'لون حر'); cust.appendChild(ci);
+function useCustom() { color = ci.value; cust.style.setProperty('--cc', ci.value); pickSw(cust); }
+ci.addEventListener('input', useCustom); ci.addEventListener('click', useCustom);
+colsBox.appendChild(cust);
+document.getElementById('clear').innerHTML = icon('clear');
 document.getElementById('clear').onclick = function () { if (canDraw()) { clearBoard(false); if (isHost) strokes = []; } };
 
 // ================= الشات =================
 var msgsBox = document.getElementById('msgs'), cin = document.getElementById('cin'), csend = document.getElementById('csend');
 function addChat(c) {
   var d = document.createElement('div');
-  if (c.kind === 'ok') { d.className = 'ok'; d.textContent = '🎉 ' + c.name + ' خمّن الكلمة!'; }
+  if (c.kind === 'ok') { d.className = 'ok'; d.innerHTML = icon('check') + ' ' + esc(c.name) + ' خمّن الكلمة!'; }
   else if (c.kind === 'sys') { d.className = 'sys'; d.textContent = c.text; }
   else { d.innerHTML = '<b>' + esc(c.name) + ':</b> ' + esc(c.text); }
   msgsBox.appendChild(d); msgsBox.scrollTop = msgsBox.scrollHeight;
@@ -588,10 +642,10 @@ function renderPlayers() {
     var p = players[id]; if (!p) return;
     var d = document.createElement('div');
     d.className = 'pl' + (id === myId ? ' me' : '') + (S.drawerId === id && (S.phase === 'choose' || S.phase === 'draw') ? ' drawing' : '') + (S.guessed[id] ? ' done' : '');
-    var badge = id === S.hostId ? '👑' : (p.bot ? '🤖' : '');
-    if (S.drawerId === id && (S.phase === 'choose' || S.phase === 'draw')) badge = '✏️';
-    else if (S.guessed[id]) badge = '✅';
-    d.innerHTML = (badge ? '<span class="bd">' + badge + '</span>' : '') + '<div class="face">' + faceSVG(p.look, id) + '</div><div class="info"><div class="nm">' + esc(p.name) + '</div><div class="sc">' + p.score + ' نقطة</div></div>';
+    var badge = id === S.hostId ? 'crown' : (p.bot ? 'bot' : '');
+    if (S.drawerId === id && (S.phase === 'choose' || S.phase === 'draw')) badge = 'pencil';
+    else if (S.guessed[id]) badge = 'check';
+    d.innerHTML = (badge ? '<span class="bd ' + badge + '">' + icon(badge) + '</span>' : '') + '<div class="face">' + faceSVG(p.look, id) + '</div><div class="info"><div class="nm">' + esc(p.name) + '</div><div class="sc">' + p.score + ' نقطة</div></div>';
     box.appendChild(d);
   });
 }
@@ -611,7 +665,7 @@ function renderOverlay() {
     h = '<h2>جاري الدخول…</h2><p>ندوّر على الغرفة ' + roomCode + '</p>';
   } else if (S.phase === 'lobby') {
     h = '<h2>غرفة الانتظار</h2><p>اللاعبين: ' + S.order.length + ' / ' + MAX_PLAYERS + ' (الحد الأدنى ' + MIN_PLAYERS + ')<br>شارك الكود <b style="direction:ltr;display:inline-block;letter-spacing:4px">' + roomCode + '</b> مع أصحابك</p>' +
-      (isHost ? '<div class="wopts"><button class="btn big" id="ov-start">ابدأ اللعبة</button><button class="btn big" id="ov-demo">🧪 جيم تجريبي</button></div><div class="wopts"><button class="btn" id="ov-addbot">➕ بوت</button><button class="btn" id="ov-rmbot">➖ بوت</button></div>' : '<p>ننتظر ' + nm(S.hostId) + ' (المضيف) يبدأ اللعبة…</p>');
+      (isHost ? '<div class="wopts"><button class="btn big" id="ov-start">ابدأ اللعبة</button><button class="btn big" id="ov-demo">جيم تجريبي</button></div><div class="wopts"><button class="btn" id="ov-addbot">+ بوت</button><button class="btn" id="ov-rmbot">− بوت</button></div>' : '<p>ننتظر ' + nm(S.hostId) + ' (المضيف) يبدأ اللعبة…</p>');
   } else if (S.phase === 'choose') {
     if (amDrawer()) h = '<h2>اختر كلمة ترسمها</h2><div class="wopts">' + myOpts.map(function (w) { return '<button class="wopt" data-w="' + esc(w) + '">' + esc(w) + '</button>'; }).join('') + '</div>';
     else h = '<h2>' + nm(S.drawerId) + '</h2><p>يختار كلمة من كلمتين…</p>';
@@ -619,8 +673,8 @@ function renderOverlay() {
     h = '<h2>' + esc(revealWord) + '</h2><p>كانت الكلمة</p>';
   } else if (S.phase === 'end') {
     var list = S.order.slice().sort(function (a, b) { return players[b].score - players[a].score; });
-    h = '<h2>🏆 النتيجة النهائية</h2><div class="rank">' + list.map(function (id, i) {
-      return '<div class="row"><span>' + (['🥇', '🥈', '🥉'][i] || (i + 1)) + '</span><div class="face">' + faceSVG(players[id].look, 'r' + id) + '</div><span class="nm">' + esc(players[id].name) + '</span><span class="sc">' + players[id].score + '</span></div>';
+    h = '<h2>النتيجة النهائية</h2><div class="rank">' + list.map(function (id, i) {
+      return '<div class="row"><span class="medal m' + (i + 1) + '">' + (i + 1) + '</span><div class="face">' + faceSVG(players[id].look, 'r' + id) + '</div><span class="nm">' + esc(players[id].name) + '</span><span class="sc">' + players[id].score + '</span></div>';
     }).join('') + '</div>' + (isHost ? '<button class="btn big" id="ov-start">لعبة جديدة</button>' : '<p>ننتظر المضيف…</p>') + '<button class="btn" id="ov-exit">خروج</button>';
   } else show = false;
   ov.classList.toggle('show', show);
@@ -644,20 +698,20 @@ function renderTools() {
   cv.classList.toggle('can', canDraw());
   var g = canGuess();
   cin.disabled = !g; csend.disabled = !g;
-  cin.placeholder = g ? 'اكتب تخمينك هنا' : (S.phase === 'draw' ? (amDrawer() ? 'أنت ترسم… لا تتكلم 🤫' : 'خمّنت الكلمة ✅') : 'الشات يفتح وقت الرسم');
+  cin.placeholder = g ? 'اكتب تخمينك هنا' : (S.phase === 'draw' ? (amDrawer() ? 'أنت ترسم… لا تتكلم' : 'خمّنت الكلمة') : 'الشات يفتح وقت الرسم');
 }
 function render() { renderPlayers(); renderTop(); renderOverlay(); renderTools(); tick(); }
 function tick() {
   var t = document.getElementById('timer');
-  if (S.deadline && (S.phase === 'choose' || S.phase === 'draw' || S.phase === 'reveal')) t.textContent = '⏱ ' + Math.max(0, Math.ceil((S.deadline - Date.now()) / 1000));
-  else t.textContent = '⏱ --';
+  var n = (S.deadline && (S.phase === 'choose' || S.phase === 'draw' || S.phase === 'reveal')) ? Math.max(0, Math.ceil((S.deadline - Date.now()) / 1000)) : '--';
+  t.innerHTML = icon('clock') + ' ' + n;
 }
 setInterval(tick, 250);
 
 // ================= الدخول =================
 render();
 if (isHost) {
-  addChat({ kind:'sys', text:'أنت المضيف 👑 — ابدأ اللعبة لما يكتمل اللاعبين' });
+  addChat({ kind:'sys', text:'أنت المضيف — ابدأ اللعبة لما يكتمل اللاعبين' });
 } else {
   send({ t:'hello', p:players[myId] });
   setTimeout(function () { if (!joined && !fullRoom) { closed = true; renderOverlay(); ovbox.innerHTML = '<h2>الغرفة مو موجودة</h2><p>تأكد من الكود ' + roomCode + '</p><button class="btn big" id="ov-exit">رجوع</button>'; ov.classList.add('show'); } }, 1800);
