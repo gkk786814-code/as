@@ -161,6 +161,7 @@ input[type=range] { width:100px; accent-color:var(--dark); }
   </section>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 // منع قائمة كليك يمين حق المتصفح
 document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -304,14 +305,83 @@ var IC = {
 };
 function icon(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
 
-// ================= الاتصال (قناة المتصفح للتجربة - بدّلها بالسيرفر لاحقًا) =================
-var bc = null;
-if ('BroadcastChannel' in window) bc = new BroadcastChannel('draw-' + roomCode);
-function send(m) { if (bc) bc.postMessage(m); }
+// ================= الاتصال بين الأجهزة (PeerJS) =================
+// المضيف هو المركز: كل لاعب يتصل عليه، وهو يوزّع على الباقين
+var ROOM_ID = 'vorks-draw-' + roomCode;
+var peer = null, hostConn = null, conns = [];
+var DRAW_OPS = { line:1, shape:1, fill:1, clear:1, replay:1 };
+
+function send(m) {
+  if (!isHost) { if (hostConn && hostConn.open) hostConn.send(m); return; }
+  conns.forEach(function (c) { if (c.open && c.pid && (!m.to || m.to === c.pid)) c.send(m); });
+}
+// ننظف بيانات اللاعب قبل ما تنعرض
+function cleanPlayer(p) {
+  if (!p || !/^p[a-z0-9]+$/.test(p.id)) return null;
+  var lk = Object.assign({}, DEFAULT_LOOK);
+  Object.keys(lk).forEach(function (k) { var v = p.look && p.look[k]; if (/^(#[0-9a-fA-F]{6}|[a-z]+)$/.test(v)) lk[k] = v; });
+  return { id:p.id, name:String(p.name || 'لاعب').slice(0, 20), look:lk, score:0 };
+}
+function fromGuest(c, m) {
+  if (!m) return;
+  if (m.t === 'hello') {
+    var p = cleanPlayer(m.p);
+    if (!p || (c.pid && c.pid !== p.id) || p.id === myId) return;
+    if (!players[p.id] && S.order.length >= MAX_PLAYERS) { c.send({ t:'full' }); return; }
+    c.pid = p.id;
+    onMsg({ t:'hello', p:p });
+    return;
+  }
+  if (!c.pid) return;
+  if (DRAW_OPS[m.t]) {
+    if (c.pid !== S.drawerId || S.phase !== 'draw') return;
+    conns.forEach(function (o) { if (o !== c && o.open && o.pid) o.send(m); });
+  } else if (m.t === 'pick' || m.t === 'guess' || m.t === 'bye') m.id = c.pid;
+  else return;
+  onMsg(m);
+}
+function dropGuest(c) {
+  var i = conns.indexOf(c);
+  if (i < 0) return;
+  conns.splice(i, 1);
+  if (c.pid) hostLeave(c.pid);
+}
+function joinError(title, text) {
+  if (closed) return;
+  closed = true;
+  ovbox.innerHTML = '<h2>' + title + '</h2><p>' + text + '</p><button class="btn big" id="ov-exit">رجوع</button>';
+  ov.classList.add('show');
+}
+function connect() {
+  if (!window.Peer) { joinError('ما قدرنا نتصل', 'تأكد من النت وحدّث الصفحة'); return; }
+  peer = isHost ? new Peer(ROOM_ID) : new Peer();
+  peer.on('open', function () {
+    if (isHost || hostConn) return;
+    hostConn = peer.connect(ROOM_ID, { reliable:true });
+    hostConn.on('open', function () { send({ t:'hello', p:players[myId] }); });
+    hostConn.on('data', onMsg);
+    hostConn.on('close', function () { if (!closed && !fullRoom) closeRoom(); });
+  });
+  if (isHost) peer.on('connection', function (c) {
+    conns.push(c);
+    c.on('data', function (m) { fromGuest(c, m); });
+    c.on('close', function () { dropGuest(c); });
+    c.on('error', function () { dropGuest(c); });
+  });
+  peer.on('disconnected', function () { if (!peer.destroyed) setTimeout(function () { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
+  peer.on('error', function (err) {
+    if (isHost) {
+      if (err.type === 'unavailable-id' && !conns.length) location.reload();   // الكود مستخدم: ناخذ كود جديد
+      else addChat({ kind:'sys', text:'مشكلة في الاتصال، تأكد من النت' });
+    } else if (!joined) {
+      if (err.type === 'peer-unavailable') joinError('الغرفة مو موجودة', 'تأكد من الكود ' + roomCode);
+      else joinError('ما قدرنا نتصل', 'تأكد من النت وجرّب مرة ثانية');
+    }
+  });
+}
 function amDrawer() { return S.drawerId === myId; }
 
-if (bc) bc.onmessage = function (e) {
-  var m = e.data;
+function onMsg(m) {
   if (m.to && m.to !== myId) return;
   switch (m.t) {
     case 'hello':
@@ -342,7 +412,7 @@ if (bc) bc.onmessage = function (e) {
     case 'clear': clearBoard(true); if (isHost) strokes = []; break;
     case 'bye': isHost ? hostLeave(m.id) : (m.id === S.hostId && closeRoom()); break;
   }
-};
+}
 window.addEventListener('pagehide', function () { send({ t:'bye', id:myId }); });
 
 function closeRoom() { closed = true; render(); }
@@ -786,9 +856,9 @@ render();
 if (isHost) {
   addChat({ kind:'sys', text:'أنت المضيف — ابدأ اللعبة لما يكتمل اللاعبين' });
 } else {
-  send({ t:'hello', p:players[myId] });
-  setTimeout(function () { if (!joined && !fullRoom) { closed = true; renderOverlay(); ovbox.innerHTML = '<h2>الغرفة مو موجودة</h2><p>تأكد من الكود ' + roomCode + '</p><button class="btn big" id="ov-exit">رجوع</button>'; ov.classList.add('show'); } }, 1800);
+  setTimeout(function () { if (!joined && !fullRoom) joinError('ما قدرنا ندخل الغرفة', 'تأكد من الكود ' + roomCode + ' وإن المضيف لسه فاتح اللعبة'); }, 15000);
 }
+connect();
 </script>
 </body>
 </html>
