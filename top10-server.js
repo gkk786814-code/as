@@ -36,6 +36,10 @@ module.exports = function (io) {
       revealed: [], strikes: {}, scores: {}, turn: null, over: false };
   }
 
+  // صلاحية المقدم: المقدم نفسه، أو اللعب الفردي، أو صاحب غرفة 1v1 إذا ما فيه مقدم
+  const isBoss = (room, me) => me.seat === 'host' || room.solo ||
+    (room.size === 1 && me.id === room.owner && !room.players.some(p => p.seat === 'host'));
+
   const sides = room => room.solo ? ['solo'] : TEAMS;
   const question = room => QUESTIONS[room.order[room.n % room.order.length]];
 
@@ -80,7 +84,7 @@ module.exports = function (io) {
     room.players.forEach(me => {
       const state = {
         code: room.code, solo: room.solo, started: room.started, teamSize: room.size,
-        me: { id: me.id, seat: me.seat, owner: me.id === room.owner },
+        me: { id: me.id, seat: me.seat, owner: me.id === room.owner, boss: isBoss(room, me) },
         players: room.players.map(p => ({ id: p.id, name: p.name, seat: p.seat, owner: p.id === room.owner }))
       };
       if (room.started) {
@@ -116,7 +120,9 @@ module.exports = function (io) {
     const gone = room.players.find(p => p.id === socket.id);
     room.players = room.players.filter(p => p !== gone);
     // المقدم طلع وسط اللعبة: صاحب الغرفة ياخذ مكانه
-    if (room.started && gone && gone.seat === 'host') room.players.find(p => p.id === room.owner).seat = 'host';
+    if (room.size > 1 && room.started && gone && gone.seat === 'host') room.players.find(p => p.id === room.owner).seat = 'host';
+    // 1v1: لو أحد اللاعبين طلع نرجع لغرفة الانتظار
+    if (room.size === 1 && !TEAMS.every(t => room.players.some(p => teamOf(p.seat) === t))) room.started = false;
     send(room);
   }
 
@@ -152,7 +158,7 @@ module.exports = function (io) {
       const code = makeCode();
       const room = rooms[code] = newRoom(code, socket.id, false);
       if (d && d.mode === '1v1') room.size = 1;
-      add(room, socket, name, 'host');
+      add(room, socket, name, room.size === 1 ? 'red0' : 'host');   // في 1v1 صاحب الغرفة لاعب
       send(room);
     });
 
@@ -189,8 +195,8 @@ module.exports = function (io) {
     on('start', (room, me) => {
       if (room.started || (me.id !== room.owner && me.seat !== 'host')) return false;
       const has = t => room.players.some(p => teamOf(p.seat) === t);
-      if (!has('host') || !TEAMS.every(has)) {
-        socket.emit('msg', 'لازم مقدم، ولاعب واحد على الأقل بكل فريق');
+      if ((room.size > 1 && !has('host')) || !TEAMS.every(has)) {
+        socket.emit('msg', room.size === 1 ? 'لازم لاعب أحمر ولاعب أزرق' : 'لازم مقدم، ولاعب واحد على الأقل بكل فريق');
         return false;
       }
       startGame(room);
@@ -231,16 +237,16 @@ module.exports = function (io) {
       nextTurn(room);
     });
     on('end-round', (room, me) => {
-      if ((me.seat !== 'host' && !room.solo) || !playing(room)) return false;
+      if (!isBoss(room, me) || !playing(room)) return false;
       room.over = true;
     });
     on('next', (room, me) => {
-      if ((me.seat !== 'host' && !room.solo) || !room.started || !room.over) return false;
+      if (!isBoss(room, me) || !room.started || !room.over) return false;
       room.n++;
       loadRound(room);
     });
     on('lobby', (room, me) => {
-      if (room.solo || me.seat !== 'host') return false;
+      if (room.solo || !isBoss(room, me)) return false;
       room.started = false;
     });
 
