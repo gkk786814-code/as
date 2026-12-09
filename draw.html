@@ -21,14 +21,30 @@ body { font-family:"Cairo", Tahoma, Arial, sans-serif; color:var(--ink); backgro
 .pl.me { background:#fff8ee; }
 .pl.drawing { outline:4px solid #ffd34d; outline-offset:1px; }
 .pl.done { background:#cfeccb; }
-.pl .face { flex:none; width:58px; height:58px; border-radius:50%; background:#f2d3a8; border:3px solid var(--line); overflow:hidden; }
-.pl .face svg { width:100%; height:100%; display:block; }
+
+/* صورة اللاعب بشكل كرة 3D */
+.pl .face, .rank .row .face {
+  position:relative; flex:none; border-radius:50%; overflow:hidden; border:3px solid var(--line);
+  background:radial-gradient(circle at 32% 26%, #fff3dc 0%, #f2d3a8 42%, #c8935a 100%);
+  box-shadow:inset -6px -8px 12px rgba(80,40,10,.38), inset 4px 5px 9px rgba(255,255,255,.65), 0 5px 7px rgba(60,30,12,.45);
+}
+.pl .face { width:58px; height:58px; }
+.rank .row .face { width:44px; height:44px; border-color:#f2b66b; }
+.pl .face svg, .rank .row .face svg { width:100%; height:100%; display:block; filter:drop-shadow(2px 3px 2px rgba(0,0,0,.35)); }
+.pl .face::after, .rank .row .face::after {
+  content:""; position:absolute; top:5%; left:14%; width:46%; height:30%; border-radius:50%; pointer-events:none;
+  background:linear-gradient(rgba(255,255,255,.6), rgba(255,255,255,0)); transform:rotate(-22deg);
+}
+.pl.drawing .face { animation:bob 1.1s ease-in-out infinite; }
+@keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
+@media (prefers-reduced-motion:reduce) { .pl.drawing .face { animation:none; } }
+
 .pl .info { flex:1; min-width:0; display:flex; flex-direction:column; }
 .pl .nm { font-weight:700; font-size:19px; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pl.me .nm, .pl.done .nm { color:var(--ink); }
 .pl .sc { font-weight:700; font-size:15px; color:#ffe9a8; }
 .pl.me .sc, .pl.done .sc { color:var(--dark); }
-.pl .bd { position:absolute; top:-8px; left:-6px; font-size:20px; }
+.pl .bd { position:absolute; top:-8px; left:-6px; font-size:20px; z-index:2; }
 
 /* ===== المنطقة الرئيسية ===== */
 #main { flex:1; min-width:0; direction:rtl; display:flex; flex-direction:column; padding:10px 14px; gap:8px; }
@@ -39,6 +55,7 @@ body { font-family:"Cairo", Tahoma, Arial, sans-serif; color:var(--ink); backgro
 #timer { min-width:64px; text-align:center; }
 .btn { font:700 18px "Cairo",sans-serif; color:#fff; background:var(--dark); border:3px solid var(--line); border-radius:14px; padding:4px 16px; cursor:pointer; }
 .btn:hover { background:#9c5e38; }
+.btn.on { background:#ffd34d; color:var(--ink); }
 .btn.big { font-size:28px; padding:10px 34px; border-radius:20px; }
 .btn:disabled { opacity:.5; cursor:default; }
 
@@ -55,13 +72,13 @@ canvas.can { cursor:crosshair; }
 .wopt:hover { background:#ffe9a8; }
 .rank { display:flex; flex-direction:column; gap:8px; width:min(420px,100%); }
 .rank .row { display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.12); border-radius:14px; padding:4px 12px; }
-.rank .row .face { width:44px; height:44px; border-radius:50%; background:#f2d3a8; border:3px solid #f2b66b; overflow:hidden; flex:none; }
-.rank .row .face svg { width:100%; height:100%; display:block; }
 .rank .row .nm { flex:1; text-align:right; font-weight:700; font-size:20px; }
 .rank .row .sc { font-weight:700; font-size:20px; color:#ffe9a8; }
 
 #tools { display:none; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
 #tools.on { display:flex; }
+#tbox { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+#tbox .btn { padding:2px 12px; font-size:17px; }
 .sw { width:34px; height:34px; border-radius:50%; border:3px solid var(--ink); cursor:pointer; }
 .sw.on { outline:4px solid var(--dark); outline-offset:2px; }
 input[type=range] { width:110px; accent-color:var(--dark); }
@@ -80,6 +97,7 @@ input[type=range] { width:110px; accent-color:var(--dark); }
   #side { width:128px; padding:8px 6px; } .pl { padding:4px; gap:6px; } .pl .face { width:38px; height:38px; } .pl .nm { font-size:14px; } .pl .sc { font-size:12px; } #side h3 { font-size:20px; }
   #word { font-size:26px; } .tag { font-size:14px; padding:2px 8px; } #chat { height:130px; } #msgs { font-size:15px; }
   #ovbox { padding:14px 16px; } #ovbox h2 { font-size:28px; } #ovbox p { font-size:17px; } .wopt { font-size:30px; padding:6px 22px; }
+  #tbox .btn { font-size:14px; padding:2px 8px; } .sw { width:28px; height:28px; }
 }
 </style>
 </head>
@@ -98,9 +116,9 @@ input[type=range] { width:110px; accent-color:var(--dark); }
       <div id="ov"><div id="ovbox"></div></div>
     </div>
     <div id="tools">
+      <span id="tbox"></span>
       <span id="cols" style="display:flex;gap:8px"></span>
       <input type="range" id="size" min="2" max="40" value="8" aria-label="حجم الفرشاة">
-      <button class="btn" id="eraser">ممحاة</button>
       <button class="btn" id="clear">مسح</button>
     </div>
     <div id="chat">
@@ -111,13 +129,50 @@ input[type=range] { width:110px; accent-color:var(--dark); }
 </div>
 
 <script>
+// منع قائمة كليك يمين حق المتصفح
+document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
 // ================= الإعدادات =================
 var CHOOSE_MS = 15000, DRAW_MS = 80000, REVEAL_MS = 5000;
 var MIN_PLAYERS = 2, MAX_PLAYERS = 16;
-var WORDS = ['قهوة','جمل','سيارة','بيت','شمس','طيارة','سمكة','نخلة','ساعة','كرة','قمر','كتاب','تفاحة','مفتاح','دجاجة','جوال',
-  'مظلة','نظارة','دراجة','ساعة يد','كرسي','طاولة','باب','شباك','قلم','مسطرة','حقيبة','حذاء','قبعة','موزة','بطيخ','جزر','برجر','بيتزا',
-  'أسد','فيل','زرافة','قطة','كلب','حصان','عصفور','فراشة','نحلة','ثعبان','سلحفاة','حوت','قرش','عقرب','صاروخ','سفينة','قطار','هاتف',
-  'تلفزيون','مكيف','ثلاجة','مصباح','شجرة','وردة','جبل','بحر','مطر','قوس قزح','خيمة','دلة','مبخرة','سيف','تاج','كعبة'];
+var WORDS = [
+  // حيوانات
+  'جمل','أسد','فيل','زرافة','قطة','كلب','حصان','عصفور','فراشة','نحلة','ثعبان','سلحفاة','حوت','قرش','عقرب','بطة','ديك','دجاجة','خروف','بقرة',
+  'حمار','ذئب','دب','قرد','أرنب','فأر','نمر','حمار وحشي','كنغر','بطريق','دلفين','أخطبوط','سرطان','ضفدع','تمساح','نسر','صقر','بومة','ببغاء','طاووس',
+  'نعامة','غراب','حمامة','خفاش','نملة','عنكبوت','ذبابة','بعوضة','دودة','حلزون','قنفذ','غزال','ثور','ماعز','ديناصور','وحيد القرن','فرس النهر','سنجاب','ضب','جرادة',
+  'نجمة البحر','قنديل البحر','سمكة','حصان البحر','كوالا','باندا','ثعلب','خنزير','بجعة','لقلق','وزة','سلطعون','يعسوب','دعسوقة','فهد','ضبع','لاما','جاموس','فقمة','عجل',
+  // أكل وشرب
+  'قهوة','تفاحة','موزة','بطيخ','جزر','برجر','بيتزا','تمر','عنب','برتقال','فراولة','أناناس','ليمون','خيار','طماطم','بصل','بطاطس','ذرة','باذنجان','فلفل',
+  'ثوم','جبن','بيض','خبز','كيكة','آيس كريم','دونات','شوكولاتة','حليب','شاي','عصير','كبسة','سمبوسة','فلافل','شاورما','بسكويت','عسل','مكسرات','فشار','ساندويتش',
+  'رمان','كمثرى','خوخ','مانجو','جوز الهند','مصاصة','سمك مشوي','دجاج مشوي','هوت دوج','سباغيتي','سلطة','شوربة','كوب ماء','علبة عصير','بطيخة','كرز','فطر','ملفوف','بروكلي','كعكة عيد ميلاد',
+  // أغراض
+  'سيارة','بيت','ساعة','كرة','كتاب','مفتاح','جوال','مظلة','نظارة','دراجة','كرسي','طاولة','باب','شباك','قلم','مسطرة','حقيبة','حذاء','قبعة','سرير',
+  'وسادة','بطانية','مرآة','مشط','فرشاة أسنان','صابون','منشفة','مقص','مطرقة','مفك','مسمار','منشار','سلم','حبل','شمعة','فانوس','كشاف','بطارية','سماعة','كاميرا',
+  'لابتوب','ماوس','لوحة مفاتيح','شاحن','ريموت','راديو','مروحة','غسالة','فرن','ميكرويف','ملعقة','شوكة','سكين','صحن','كوب','إبريق','قدر','مقلاة','زجاجة','علبة',
+  'كيس','سلة','دلو','مكنسة','مصباح','ساعة حائط','منبه','تقويم','خريطة','بوصلة','منظار','مجهر','ميزان','قفل','سلسلة','خاتم','ساعة يد','عقد','محفظة','نقود',
+  'رسالة','ظرف','هدية','بالون','علم','دفتر','ممحاة','حقيبة سفر','خيمة','دلة','مبخرة','سيف','تاج','خنجر','عصا','مسبحة','سجادة','عقال','شماغ','ثوب',
+  'فستان','قميص','بنطلون','جاكيت','جوارب','قفاز','وشاح','حزام','نعال','تلفزيون','مكيف','ثلاجة','مصباح','جوال','طابعة','سبورة','حقيبة مدرسة','مصعد','سلم كهربائي','ستارة',
+  'سجادة طائرة','صندوق','كنز','خرزة','مرتبة','شنطة','مفتاح ربط','مسطرة قياس','ملقط','دبوس','إبرة','خيط','زر','سحاب','مظلة شاطئ','عربة تسوق','حوض','مغسلة','دش','حنفية',
+  // مواصلات
+  'طيارة','قطار','سفينة','صاروخ','دراجة نارية','حافلة','شاحنة','إسعاف','مروحية','غواصة','قارب','عربة','تلفريك','جرافة','سيارة شرطة','سيارة إطفاء','عربة خيل','تاكسي','سكوتر','بالون هواء',
+  // طبيعة
+  'شمس','قمر','نجمة','سحابة','مطر','ثلج','رعد','برق','قوس قزح','جبل','بحر','نهر','شلال','جزيرة','صحراء','بركان','شجرة','نخلة','وردة','عشب',
+  'صبار','غابة','كهف','موجة','كوكب','مجرة','نار','كثيب','واحة','شاطئ','صدفة','لؤلؤة','إعصار','ضباب','ثلاجة جليد','ورقة شجر','غصن','بذرة','عباد الشمس','قمر مكتمل',
+  // أماكن
+  'كعبة','مسجد','قلعة','برج','جسر','مستشفى','مدرسة','مطار','ملعب','سوق','مزرعة','منارة','هرم','برج إيفل','برج الساعة','خيمة بدوية','قصر','كوخ','ناطحة سحاب','محطة بنزين',
+  'سجن','مكتبة','مطعم','حديقة','أرجوحة','زحليقة','سينما','فندق','بنك','مخبز','محل حلاقة','مسبح','كوبري','نفق','بوابة','مدخنة','سطح','طريق','إشارة مرور','لوحة إعلان',
+  // جسم وناس
+  'عين','أذن','أنف','فم','يد','قدم','سن','قلب','دماغ','هيكل عظمي','شبح','روبوت','رجل فضاء','شرطي','طبيب','طباخ','ملك','قرصان','مهرج','ساحر',
+  'جني','فارس','فلاح','معلم','لاعب كرة','مصور','نجار','حداد','سباح','عداء','راعي غنم','عروس','طفل','عجوز','نائم','ضاحك','باكي','غاضب','نظارة شمسية','شنب',
+  // رياضة وألعاب
+  'كرة قدم','كرة سلة','تنس','شطرنج','نرد','ورق لعب','بلايستيشن','يد تحكم','قفز بالحبل','ملاكمة','سنارة','مضرب','هدف','كأس','ميدالية','طائرة ورقية','دمية','مكعبات','لغز','ألعاب نارية',
+  'سباق','تزلج','غوص','تسلق','رماية','كرة طائرة','بولينج','بلياردو','طاولة تنس','سلم ثعبان','دارتس','يويو','فقاعات','لعبة طيارة','حصان خشبي','سيرك','مسرح','طبل','عود','كمان',
+  'بيانو','جيتار','ناي','مايكروفون','سماعات','قرص مدمج','فيلم','شاشة','مصباح سحري','قوس وسهم',
+  // أشياء عامة
+  'نوم','قنبلة','عاصفة','سحر','حلم','فكرة','مفاجأة','حفلة','زواج','عيد','رمضان','هلال','فانوس رمضان','مدفع','تمثال','لوحة فنية','مهرجان','سباق هجن','صقار','قهوة عربية',
+  'معمول','كليجا','تمر وقهوة','نار مخيم','شواء','رحلة بر','كشتة','بيت شعر','دلة وفنجال','بخور','عطر','خيمة ملكية','ميزان العدل','مطرقة قاضي','مفتاح الكعبة','قلم حبر','ختم','شهادة','جواز سفر','تذكرة'
+];
+WORDS = WORDS.filter(function (w, i, a) { return a.indexOf(w) === i; });
 
 // ================= المعطيات الأساسية =================
 var qs = new URLSearchParams(location.search);
@@ -139,21 +194,37 @@ var S = { phase:'lobby', order:[myId], hostId:isHost ? myId : null, turn:-1, dra
 var secret = '', hostOpts = [], myWord = '', myOpts = [], revealWord = '', joined = isHost, closed = false, fullRoom = false, turnToken = 0;
 var strokes = [];
 
-// ================= وجه الشبح (2D) =================
+// ================= وجه الشبح (3D بالتظليل) =================
 function darker(hex, k) { var n = parseInt(hex.slice(1), 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(v * k); }).join(',') + ')'; }
+function lighter(hex, k) { var n = parseInt(hex.slice(1), 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.min(255, Math.round(v + (255 - v) * k)); }).join(',') + ')'; }
 function faceSVG(lk0, id) {
   var lk = Object.assign({}, DEFAULT_LOOK, lk0);
   var BODY = 'M38 300 C34 120 56 44 100 44 C144 44 166 120 162 300 L146 282 L130 304 L115 282 L100 304 L85 282 L70 304 L54 282 Z';
-  function fp(d, col) { return '<path d="' + d + '" fill="' + col + '" stroke="' + darker(col, .62) + '" stroke-width="3" stroke-linejoin="round"/>'; }
+  var defs = '', gn = 0, cid = 'c' + id;
+  // كل قطعة لها تدرّج كروي (إضاءة من فوق يسار) يعطيها حجم
+  function fp(d, col) {
+    var gid = 'g' + id + '_' + (gn++);
+    defs += '<radialGradient id="' + gid + '" cx=".32" cy=".25" r=".95"><stop offset="0" stop-color="' + lighter(col, .5) + '"/><stop offset=".45" stop-color="' + col + '"/><stop offset="1" stop-color="' + darker(col, .68) + '"/></radialGradient>';
+    return '<path d="' + d + '" fill="url(#' + gid + ')" stroke="' + darker(col, .62) + '" stroke-width="3" stroke-linejoin="round"/>';
+  }
   function ol(d, col, w) { return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"/>'; }
-  var g = '<defs><clipPath id="c' + id + '"><path d="' + BODY + '"/></clipPath></defs>' + fp(BODY, lk.color);
+  defs += '<clipPath id="' + cid + '"><path d="' + BODY + '"/></clipPath>' +
+    '<linearGradient id="sh' + id + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1a0d00" stop-opacity=".38"/></linearGradient>' +
+    '<radialGradient id="hl' + id + '" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+    '<radialGradient id="ey' + id + '" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#555"/><stop offset=".5" stop-color="#111"/><stop offset="1" stop-color="#000"/></radialGradient>';
+  var g = fp(BODY, lk.color);
   var hasS = lk.shirt !== 'none', hasJ = lk.jacket !== 'none', hasT = lk.tie !== 'none';
-  if (hasS) g += '<g clip-path="url(#c' + id + ')">' + fp('M20 160 H180 V320 H20 Z', lk.shirt) + '</g>';
-  if (hasJ) g += '<g clip-path="url(#c' + id + ')">' + fp('M20 150 H180 V320 H20 Z', lk.jacket) + fp('M90 150 L100 236 L110 150 Z', hasS ? lk.shirt : '#f4f4f4') + '</g>';
+  if (hasS) g += '<g clip-path="url(#' + cid + ')">' + fp('M20 160 H180 V320 H20 Z', lk.shirt) + '</g>';
+  if (hasJ) g += '<g clip-path="url(#' + cid + ')">' + fp('M20 150 H180 V320 H20 Z', lk.jacket) + fp('M90 150 L100 236 L110 150 Z', hasS ? lk.shirt : '#f4f4f4') + '</g>';
   if (hasT) g += fp('M92 150 L108 150 L104 166 L96 166 Z', lk.tie) + fp('M95 166 L105 166 L111 226 L100 238 L89 226 Z', lk.tie);
   if (lk.neck === 'chain') g += ol('M76 150 Q100 182 124 150', '#f2c230', 5);
-  g += '<ellipse cx="82" cy="100" rx="8" ry="12" fill="#111"/><ellipse cx="118" cy="100" rx="8" ry="12" fill="#111"/>';
-  if (lk.glasses === 'sun') g += '<path d="M64 90 H98 V108 Q98 116 90 116 H72 Q64 116 64 108 Z M102 90 H136 V108 Q136 116 128 116 H110 Q102 116 102 108 Z" fill="#111"/>';
+  // ظل جانبي ولمعة على الجسم
+  g += '<g clip-path="url(#' + cid + ')"><rect x="30" y="0" width="140" height="320" fill="url(#sh' + id + ')"/>' +
+    '<ellipse cx="76" cy="74" rx="17" ry="26" fill="url(#hl' + id + ')" transform="rotate(-18 76 74)"/></g>';
+  // العيون مع لمعة
+  g += '<ellipse cx="82" cy="100" rx="8" ry="12" fill="url(#ey' + id + ')"/><ellipse cx="118" cy="100" rx="8" ry="12" fill="url(#ey' + id + ')"/>' +
+    '<circle cx="79.5" cy="95" r="2.8" fill="#fff" opacity=".9"/><circle cx="115.5" cy="95" r="2.8" fill="#fff" opacity=".9"/>';
+  if (lk.glasses === 'sun') g += '<path d="M64 90 H98 V108 Q98 116 90 116 H72 Q64 116 64 108 Z M102 90 H136 V108 Q136 116 128 116 H110 Q102 116 102 108 Z" fill="#111"/><path d="M68 94 H84 M106 94 H122" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/>';
   if (lk.glasses === 'round') g += '<circle cx="82" cy="100" r="15" fill="rgba(255,255,255,.28)" stroke="#111" stroke-width="3.5"/><circle cx="118" cy="100" r="15" fill="rgba(255,255,255,.28)" stroke="#111" stroke-width="3.5"/>';
   if (lk.glasses === 'square') g += '<rect x="66" y="87" width="32" height="26" rx="4" fill="rgba(255,255,255,.28)" stroke="#111" stroke-width="3.5"/><rect x="102" y="87" width="32" height="26" rx="4" fill="rgba(255,255,255,.28)" stroke="#111" stroke-width="3.5"/>';
   if (lk.mask === 'on') g += '<path d="M66 116 Q100 104 134 116 V146 Q100 168 66 146 Z" fill="#cfe8ff" stroke="#7a9bbd" stroke-width="3"/>';
@@ -161,19 +232,19 @@ function faceSVG(lk0, id) {
   if (lk.beard === 'long') g += '<path d="M66 116 Q100 250 134 116 Q100 144 66 116 Z" fill="#3a2a1a"/>';
   if (lk.beard === 'goatee') g += '<path d="M88 144 Q100 176 112 144 Q100 150 88 144 Z" fill="#3a2a1a"/>';
   if (lk.beard === 'mustache' || lk.beard === 'beard' || lk.beard === 'long') g += '<path d="M76 122 Q88 112 100 120 Q112 112 124 122 Q112 132 100 126 Q88 132 76 122 Z" fill="#3a2a1a"/>';
-  if (lk.extra === 'headphones') g += ol('M46 104 Q46 30 100 30 Q154 30 154 104', '#222', 8) + '<rect x="36" y="88" width="20" height="38" rx="9" fill="#e0574a" stroke="#222" stroke-width="3.5"/><rect x="144" y="88" width="20" height="38" rx="9" fill="#e0574a" stroke="#222" stroke-width="3.5"/>';
-  if (lk.extra === 'halo') g += '<ellipse cx="100" cy="26" rx="34" ry="9" fill="none" stroke="#ffd34d" stroke-width="7"/>';
-  if (lk.extra === 'horns') g += '<path d="M62 66 Q44 36 64 16 Q64 46 82 58 Z M138 66 Q156 36 136 16 Q136 46 118 58 Z" fill="#c0392b" stroke="#6b1a12" stroke-width="3"/>';
+  if (lk.extra === 'headphones') g += ol('M46 104 Q46 30 100 30 Q154 30 154 104', '#222', 8) + fp('M36 88 H56 V126 H36 Z', '#e0574a') + fp('M144 88 H164 V126 H144 Z', '#e0574a');
+  if (lk.extra === 'halo') g += '<ellipse cx="100" cy="26" rx="34" ry="9" fill="none" stroke="#ffd34d" stroke-width="7"/><ellipse cx="96" cy="24" rx="26" ry="5" fill="none" stroke="#fff6c2" stroke-width="2.5" opacity=".8"/>';
+  if (lk.extra === 'horns') g += fp('M62 66 Q44 36 64 16 Q64 46 82 58 Z', '#c0392b') + fp('M138 66 Q156 36 136 16 Q136 46 118 58 Z', '#c0392b');
   if (lk.extra === 'flower') g += '<g transform="translate(130 58)">' + [0, 72, 144, 216, 288].map(function (r) { return '<ellipse cx="0" cy="-9" rx="6.5" ry="9" fill="#ff8fb1" stroke="#b84a6e" stroke-width="1.5" transform="rotate(' + r + ')"/>'; }).join('') + '<circle r="5" fill="#ffd34d"/></g>';
-  if (lk.extra === 'bow') g += '<path d="M100 58 L72 42 V74 Z M100 58 L128 42 V74 Z" fill="#ff5f8f" stroke="#a02050" stroke-width="3"/><circle cx="100" cy="58" r="6" fill="#ff5f8f" stroke="#a02050" stroke-width="3"/>';
-  if (lk.extra === 'antenna') g += ol('M100 48 L100 8', '#444', 4) + '<circle cx="100" cy="8" r="8" fill="#e0574a" stroke="#6b1a12" stroke-width="3"/>';
+  if (lk.extra === 'bow') g += fp('M100 58 L72 42 V74 Z', '#ff5f8f') + fp('M100 58 L128 42 V74 Z', '#ff5f8f') + '<circle cx="100" cy="58" r="6" fill="#ff5f8f" stroke="#a02050" stroke-width="3"/>';
+  if (lk.extra === 'antenna') g += ol('M100 48 L100 8', '#444', 4) + '<circle cx="100" cy="8" r="8" fill="#e0574a" stroke="#6b1a12" stroke-width="3"/><circle cx="97" cy="5" r="2.5" fill="#fff" opacity=".8"/>';
   if (lk.hat === 'cap') g += fp('M64 66 Q100 14 136 66 Z', '#4a7fe0') + fp('M120 58 H166 Q166 68 156 68 H120 Z', '#2f5fb8');
   if (lk.hat === 'top') g += fp('M78 56 V-6 H122 V56 Z', '#222') + '<rect x="78" y="38" width="44" height="9" fill="#e0574a"/>' + fp('M58 54 H142 Q142 64 132 64 H68 Q58 64 58 54 Z', '#222');
   if (lk.hat === 'beanie') g += fp('M64 68 Q100 4 136 68 Z', '#e0574a') + '<rect x="62" y="58" width="76" height="14" rx="6" fill="#b83a30" stroke="#6b1a12" stroke-width="2.5"/><circle cx="100" cy="8" r="9" fill="#fff" stroke="#bbb" stroke-width="2"/>';
   if (lk.hat === 'crown') g += fp('M66 66 L70 22 L86 44 L100 14 L114 44 L130 22 L134 66 Z', '#ffc226') + '<circle cx="100" cy="42" r="5" fill="#e0574a"/>';
   if (lk.hat === 'wizard') g += fp('M56 66 H144 Q144 60 130 58 L112 -14 Q106 -22 98 -12 L70 58 Q56 60 56 66 Z', '#6b4fa0');
   if (lk.hat === 'party') g += fp('M72 62 L100 0 L128 62 Z', '#ff8fb1') + '<circle cx="100" cy="0" r="7" fill="#ffd34d"/>';
-  return '<svg viewBox="35 -28 130 190" aria-hidden="true">' + g + '</svg>';
+  return '<svg viewBox="35 -28 130 190" aria-hidden="true"><defs>' + defs + '</defs>' + g + '</svg>';
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
 
@@ -207,8 +278,9 @@ if (bc) bc.onmessage = function (e) {
     case 'guess': if (isHost) hostGuess(m.id, m.text); break;
     case 'chat': addChat(m.c); break;
     case 'reveal': revealWord = m.word; break;
-    case 'strokes': (m.list || []).forEach(function (s) { drawSeg(s.a, s.b, s.c, s.w, true); }); break;
-    case 'line': drawSeg(m.a, m.b, m.c, m.w, true); if (isHost) strokes.push(m); break;
+    case 'strokes': (m.list || []).forEach(applyOp); break;
+    case 'line': case 'shape': case 'fill':
+      applyOp(m); if (isHost) strokes.push(m); break;
     case 'clear': clearBoard(true); if (isHost) strokes = []; break;
     case 'bye': isHost ? hostLeave(m.id) : (m.id === S.hostId && closeRoom()); break;
   }
@@ -221,7 +293,17 @@ function closeRoom() { closed = true; render(); }
 function norm(s) {
   return String(s).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 }
-function pickTwo() { var a = WORDS[Math.floor(Math.random() * WORDS.length)], b; do { b = WORDS[Math.floor(Math.random() * WORDS.length)]; } while (b === a); return [a, b]; }
+// الكلمات المستخدمة ما تتكرر (ننساها بس لما تخلص كل الكلمات)
+var usedWords = [];
+try { usedWords = JSON.parse(localStorage.getItem('usedWords') || '[]'); if (!Array.isArray(usedWords)) usedWords = []; } catch (e) { usedWords = []; }
+function pickTwo() {
+  var pool = WORDS.filter(function (w) { return usedWords.indexOf(w) < 0; });
+  if (pool.length < 2) { usedWords = []; pool = WORDS.slice(); }
+  var a = rnd(pool), b = rnd(pool.filter(function (w) { return w !== a; }));
+  usedWords.push(a, b);
+  try { localStorage.setItem('usedWords', JSON.stringify(usedWords)); } catch (e) {}
+  return [a, b];
+}
 function sync() { send({ t:'state', S:S, players:players }); render(); }
 function chatAll(c) { send({ t:'chat', c:c }); addChat(c); }
 
@@ -367,28 +449,114 @@ setInterval(function () {
 // ================= الرسم =================
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var COLORS = ['#222222', '#e0574a', '#4a7fe0', '#2f9e6b', '#f2c230', '#7b4fd6', '#ff8fb1', '#9a5a2c'];
-var color = COLORS[0], erasing = false, drawing = false, last = null;
+var TOOLS = [['pen','✏️ قلم'], ['line','📏 خط'], ['rect','▭ مربع'], ['rectf','■ مربع ممتلئ'], ['circ','◯ دائرة'], ['circf','⬤ دائرة ممتلئة'], ['fill','🪣 دلو'], ['eraser','🧽 ممحاة']];
+var color = COLORS[0], tool = 'pen', drawing = false, last = null, start = null;
+var snap = document.createElement('canvas'); snap.width = cv.width; snap.height = cv.height;
+var snapCtx = snap.getContext('2d');
 function canDraw() { return S.phase === 'draw' && amDrawer(); }
+function isShape(t) { return t === 'line' || t === 'rect' || t === 'rectf' || t === 'circ' || t === 'circf'; }
 function clearBoard(remote) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); if (!remote) send({ t:'clear' }); }
 clearBoard(true);
+
+// خط حر (قلم / ممحاة)
 function drawSeg(a, b, c, w, remote) {
   ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   if (!remote) { var m = { t:'line', a:a, b:b, c:c, w:w }; send(m); if (isHost && strokes.length < 30000) strokes.push(m); }
 }
+// أشكال: خط مستقيم / مربع / دائرة (فاضي أو ممتلئ)
+function drawShape(k, a, b, c, w) {
+  ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), ww = Math.abs(b.x - a.x), hh = Math.abs(b.y - a.y);
+  ctx.beginPath();
+  if (k === 'line') { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); return; }
+  if (k === 'rect' || k === 'rectf') ctx.rect(x, y, ww, hh);
+  else ctx.ellipse(x + ww / 2, y + hh / 2, ww / 2, hh / 2, 0, 0, Math.PI * 2);
+  if (k === 'rectf' || k === 'circf') ctx.fill(); else ctx.stroke();
+}
+// دلو التعبئة
+function floodFill(px, py, hex) {
+  var W = cv.width, H = cv.height, x = Math.floor(px), y = Math.floor(py);
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  var img = ctx.getImageData(0, 0, W, H), d = img.data, i0 = (y * W + x) * 4;
+  var tr = d[i0], tg = d[i0 + 1], tb = d[i0 + 2], n = parseInt(hex.slice(1), 16), fr = n >> 16, fg = (n >> 8) & 255, fb = n & 255;
+  if (tr === fr && tg === fg && tb === fb) return;
+  var TOL = 70, seen = new Uint8Array(W * H), stack = new Int32Array(W * H), sp = 0;
+  function ok(p) { var j = p * 4; return Math.abs(d[j] - tr) + Math.abs(d[j + 1] - tg) + Math.abs(d[j + 2] - tb) <= TOL; }
+  stack[sp++] = y * W + x; seen[y * W + x] = 1;
+  while (sp) {
+    var p = stack[--sp], j = p * 4, cx = p % W, cy = (p - cx) / W;
+    d[j] = fr; d[j + 1] = fg; d[j + 2] = fb; d[j + 3] = 255;
+    if (cx > 0 && !seen[p - 1] && ok(p - 1)) { seen[p - 1] = 1; stack[sp++] = p - 1; }
+    if (cx < W - 1 && !seen[p + 1] && ok(p + 1)) { seen[p + 1] = 1; stack[sp++] = p + 1; }
+    if (cy > 0 && !seen[p - W] && ok(p - W)) { seen[p - W] = 1; stack[sp++] = p - W; }
+    if (cy < H - 1 && !seen[p + W] && ok(p + W)) { seen[p + W] = 1; stack[sp++] = p + W; }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+// تطبيق أي عملية رسم جاية من الشبكة أو من الأرشيف
+function applyOp(m) {
+  if (m.t === 'line') drawSeg(m.a, m.b, m.c, m.w, true);
+  else if (m.t === 'shape') drawShape(m.k, m.a, m.b, m.c, m.w);
+  else if (m.t === 'fill') floodFill(m.a.x, m.a.y, m.c);
+}
+function record(m) { send(m); if (isHost && strokes.length < 30000) strokes.push(m); }
+
 function pos(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
 function sz() { return +document.getElementById('size').value; }
-cv.addEventListener('pointerdown', function (e) { if (!canDraw()) return; drawing = true; cv.setPointerCapture(e.pointerId); last = pos(e); drawSeg(last, { x:last.x + 0.1, y:last.y }, erasing ? '#fff' : color, sz()); });
-cv.addEventListener('pointermove', function (e) { if (!drawing || !canDraw()) return; var p = pos(e); drawSeg(last, p, erasing ? '#fff' : color, sz()); last = p; });
-['pointerup', 'pointercancel'].forEach(function (n) { cv.addEventListener(n, function () { drawing = false; }); });
+
+cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+cv.addEventListener('pointerdown', function (e) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;   // كليك يمين ما يسوي شيء
+  if (!canDraw()) return;
+  var p = pos(e);
+  if (tool === 'fill') {
+    floodFill(p.x, p.y, color);
+    record({ t:'fill', a:{ x:Math.round(p.x), y:Math.round(p.y) }, c:color });
+    return;
+  }
+  drawing = true; cv.setPointerCapture(e.pointerId); last = p; start = p;
+  if (isShape(tool)) { snapCtx.drawImage(cv, 0, 0); return; }
+  drawSeg(p, { x:p.x + 0.1, y:p.y }, tool === 'eraser' ? '#fff' : color, sz());
+});
+cv.addEventListener('pointermove', function (e) {
+  if (!drawing || !canDraw()) return;
+  var p = pos(e);
+  if (isShape(tool)) { ctx.drawImage(snap, 0, 0); drawShape(tool, start, p, color, sz()); return; }
+  drawSeg(last, p, tool === 'eraser' ? '#fff' : color, sz()); last = p;
+});
+cv.addEventListener('pointerup', function (e) {
+  if (!drawing) return; drawing = false;
+  if (isShape(tool) && canDraw()) {
+    var p = pos(e);
+    ctx.drawImage(snap, 0, 0); drawShape(tool, start, p, color, sz());
+    record({ t:'shape', k:tool, a:start, b:p, c:color, w:sz() });
+  }
+});
+cv.addEventListener('pointercancel', function () { if (drawing && isShape(tool)) ctx.drawImage(snap, 0, 0); drawing = false; });
+
+// أدوات
+var tbox = document.getElementById('tbox');
+function setTool(t) {
+  tool = t;
+  tbox.querySelectorAll('.btn').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+}
+TOOLS.forEach(function (t) {
+  var b = document.createElement('button'); b.className = 'btn'; b.dataset.t = t[0]; b.textContent = t[1];
+  b.onclick = function () { setTool(t[0]); };
+  tbox.appendChild(b);
+});
+setTool('pen');
 
 var colsBox = document.getElementById('cols');
 COLORS.forEach(function (c, i) {
   var b = document.createElement('button'); b.className = 'sw' + (i === 0 ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', c);
-  b.onclick = function () { color = c; erasing = false; document.querySelectorAll('.sw').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); };
+  b.onclick = function () {
+    color = c; if (tool === 'eraser') setTool('pen');
+    document.querySelectorAll('.sw').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on');
+  };
   colsBox.appendChild(b);
 });
-document.getElementById('eraser').onclick = function () { erasing = true; document.querySelectorAll('.sw').forEach(function (x) { x.classList.remove('on'); }); };
 document.getElementById('clear').onclick = function () { if (canDraw()) { clearBoard(false); if (isHost) strokes = []; } };
 
 // ================= الشات =================
