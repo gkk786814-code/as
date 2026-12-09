@@ -1174,6 +1174,213 @@ document.getElementById('mute-btn').addEventListener('click', function () { setV
 document.getElementById('test-btn').addEventListener('click', testSound);
 setVolume(volume);
 </script>
+<script>
+// إضافات الصفحة الرئيسية: لعبة تعفن دماغي + قلم تغيير الخلفية
+(function () {
+  'use strict';
+  var stage = document.getElementById('stage');
+  var scene = document.querySelector('.scene');
+  var menu = document.querySelector('#screen-home .menu');
+  var home = document.getElementById('screen-home');
+  if (!stage || !scene || !menu || !home) return;
+
+  // ===== 1) تعفن دماغي: من الأطوار إلى الصفحة الرئيسية، تحت تعديل السكن =====
+  var card = document.querySelector('.mode[data-mode="brainrot"]');
+  if (card) card.remove();
+
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'menu-btn';
+  btn.innerHTML = '<span style="padding:0">تعفن دماغي</span>';
+  var skin = menu.querySelector('[data-go="skin"]');
+  menu.insertBefore(btn, skin ? skin.nextSibling : null);   // تحت "تعديل السكن"
+  btn.addEventListener('click', function () { btn.blur(); openBird(); });
+
+  // لعبة الطيران: الشبح بين الأعمدة، داخل شاشة مربعة صغيرة
+  function openBird() {
+    var wrap = document.createElement('div');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-label', 'تعفن دماغي');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(20,10,5,.55)';
+    wrap.innerHTML = '<div style="position:relative;width:min(88vw,80vh,420px);aspect-ratio:1;border:5px solid #6b3a1e;border-radius:18px;overflow:hidden;box-shadow:0 10px 0 rgba(0,0,0,.3)">' +
+      '<canvas width="420" height="420" style="display:block;width:100%;height:100%;touch-action:none;cursor:pointer"></canvas>' +
+      '<button type="button" aria-label="إغلاق" style="position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:3px solid #fff8ee;background:#8c5230;cursor:pointer;display:flex;align-items:center;justify-content:center">' +
+      '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3 L15 15 M15 3 L3 15" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button></div>';
+    document.body.appendChild(wrap);
+    var cv = wrap.querySelector('canvas'), g = cv.getContext('2d');
+    var y, v, pipes, score, best = 0, state, last = 0, raf, deadAt = 0;
+    try { best = Number(localStorage.getItem('birdBest')) || 0; } catch (e) {}
+
+    function reset() { y = 200; v = 0; pipes = []; score = 0; state = 'ready'; }
+    function flap() {
+      if (state === 'over') { if (performance.now() - deadAt > 500) reset(); return; }
+      state = 'play'; v = -6.2;
+    }
+    function die() {
+      state = 'over'; deadAt = performance.now();
+      if (score > best) { best = score; try { localStorage.setItem('birdBest', String(best)); } catch (e) {} }
+    }
+    function step(k) {
+      v += 0.36 * k; y += v * k;
+      var end = pipes[pipes.length - 1];
+      if (!end || end.x < 200) pipes.push({ x: 430, gap: 60 + Math.random() * 160, done: false });
+      pipes.forEach(function (p) {
+        p.x -= 2.6 * k;
+        if (!p.done && p.x + 60 < 100) { p.done = true; score++; }
+        if (p.x < 114 && p.x + 60 > 86 && (y - 15 < p.gap || y + 15 > p.gap + 140)) die();
+      });
+      pipes = pipes.filter(function (p) { return p.x > -70; });
+      if (y > 385 || y < 0) die();
+    }
+    function text(t, ty, size) {
+      g.font = '700 ' + size + 'px Cairo, Tahoma, sans-serif';
+      g.textAlign = 'center'; g.direction = 'rtl';
+      g.lineWidth = 5; g.strokeStyle = '#4a2c1a'; g.strokeText(t, 210, ty);
+      g.fillStyle = '#fff'; g.fillText(t, 210, ty);
+    }
+    function draw() {
+      g.fillStyle = '#9fd8f6'; g.fillRect(0, 0, 420, 420);
+      pipes.forEach(function (p) {
+        g.fillStyle = '#b9743f'; g.strokeStyle = '#4a2c1a'; g.lineWidth = 4;
+        [[-4, p.gap + 4], [p.gap + 140, 404 - p.gap - 140]].forEach(function (r) {
+          g.fillRect(p.x, r[0], 60, r[1]); g.strokeRect(p.x, r[0], 60, r[1]);
+        });
+      });
+      g.fillStyle = '#e3a56a'; g.fillRect(0, 400, 420, 20);
+      // الشبح
+      g.fillStyle = '#fff'; g.strokeStyle = '#4a2c1a'; g.lineWidth = 3;
+      g.beginPath(); g.arc(100, y - 2, 17, Math.PI, 0);
+      g.lineTo(117, y + 18); g.lineTo(109, y + 12); g.lineTo(100, y + 18); g.lineTo(91, y + 12); g.lineTo(83, y + 18);
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#0d0705';
+      g.beginPath(); g.arc(98, y - 4, 3, 0, 7); g.arc(109, y - 4, 3, 0, 7); g.fill();
+      text(String(score), 60, 40);
+      if (state === 'ready') text('اضغط عشان تطير', 300, 26);
+      if (state === 'over') { text('خسرت! أفضل نتيجة: ' + best, 190, 26); text('اضغط تعيد', 235, 22); }
+    }
+    function loop(t) {
+      var k = last ? Math.min((t - last) / 16.67, 3) : 1;
+      last = t;
+      if (state === 'play') step(k);
+      draw();
+      raf = requestAnimationFrame(loop);
+    }
+    function key(e) {
+      if (e.key === 'Escape') close();
+      else if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) flap(); }
+    }
+    function close() { cancelAnimationFrame(raf); document.removeEventListener('keydown', key); wrap.remove(); }
+    cv.addEventListener('pointerdown', function (e) { e.preventDefault(); flap(); });
+    wrap.querySelector('button').addEventListener('click', close);
+    document.addEventListener('keydown', key);
+    reset();
+    raf = requestAnimationFrame(loop);
+  }
+
+  // ===== 2) الخلفيات =====
+  function svg(inner) {
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">' + inner + '</svg>';
+    return 'url("data:image/svg+xml,' + encodeURIComponent(s) + '") center bottom / cover no-repeat';
+  }
+  function sky(a, b) {
+    return '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a +
+      '"/><stop offset="1" stop-color="' + b + '"/></linearGradient></defs><rect width="1600" height="900" fill="url(#s)"/>';
+  }
+  function rnd(n, max) { var v = Math.sin(n * 12.9898) * 43758.5453; return Math.floor((v - Math.floor(v)) * max); }
+  function stars() {
+    var out = '', i;
+    for (i = 0; i < 90; i++) {
+      out += '<circle cx="' + rnd(i, 1600) + '" cy="' + rnd(i + 97, 560) + '" r="' + (1 + i % 3) + '" fill="#fff" opacity="' + (0.4 + (i % 5) * 0.12) + '"/>';
+    }
+    return out;
+  }
+  function palm(x, y, k) {
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')">' +
+      '<path d="M0 0 Q18 -110 -4 -230" fill="none" stroke="#7a4a24" stroke-width="24" stroke-linecap="round"/>' +
+      '<g fill="#4f7f2a"><path d="M-4 -230 Q-70 -300 -150 -220 Q-80 -250 -4 -230Z"/><path d="M-4 -230 Q50 -310 140 -230 Q65 -255 -4 -230Z"/>' +
+      '<path d="M-4 -230 Q-90 -240 -110 -150 Q-60 -215 -4 -230Z"/><path d="M-4 -230 Q80 -235 100 -145 Q50 -210 -4 -230Z"/>' +
+      '<path d="M-4 -230 Q-30 -330 20 -345 Q10 -290 -4 -230Z"/></g></g>';
+  }
+
+  // table = [سطح الطاولة، الحافة، الواجهة]
+  var BGS = [
+    { name: 'الأصلية', bg: '', table: ['', '', ''], shelf: true },
+    { name: 'ليل', shelf: false, table: ['#7a5a8c', '#54386a', '#3d2850'],
+      bg: svg(sky('#0f1438', '#3b3470') + stars() +
+        '<circle cx="1330" cy="170" r="78" fill="#ffe9a8"/><circle cx="1362" cy="148" r="70" fill="#1a1d48"/>' +
+        '<path d="M0 760 Q300 600 650 740 T1600 700 V900 H0Z" fill="#241f4d"/>') },
+    { name: 'غروب', shelf: false, table: ['#c9764a', '#9c4f2e', '#7a3a22'],
+      bg: svg(sky('#6b3f87', '#ffb36b') + '<circle cx="800" cy="610" r="170" fill="#ffe08a"/>' +
+        '<path d="M0 700 L260 520 L470 690 L720 590 L1000 730 L1290 500 L1600 700 V900 H0Z" fill="#7c3b52"/>') },
+    { name: 'بحر', shelf: false, table: ['#d9a566', '#b07a3e', '#8f5e2c'],
+      bg: svg(sky('#8fd3f4', '#e4f6ff') + '<circle cx="250" cy="170" r="75" fill="#ffd34d"/>' +
+        '<g fill="#fff"><ellipse cx="1180" cy="180" rx="140" ry="42"/><ellipse cx="1230" cy="150" rx="80" ry="48"/><ellipse cx="620" cy="120" rx="100" ry="30"/></g>' +
+        '<rect y="540" width="1600" height="360" fill="#2f8fc4"/>' +
+        '<path d="M0 620 q50 -25 100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0" fill="none" stroke="#bfe8ff" stroke-width="7"/>' +
+        '<path d="M0 760 Q400 700 800 760 T1600 750 V900 H0Z" fill="#f3d79b"/>') },
+    { name: 'صحراء', shelf: false, table: ['#b5523f', '#8a3527', '#6b261c'],
+      bg: svg(sky('#9fd0ee', '#ffe7b8') + '<circle cx="1320" cy="180" r="85" fill="#ffcf4a"/>' +
+        '<path d="M0 640 Q350 480 760 650 T1600 590 V900 H0Z" fill="#e8b766"/>' +
+        '<path d="M0 760 Q450 620 900 750 T1600 720 V900 H0Z" fill="#d99c4c"/>' +
+        palm(170, 760, 1.2) + palm(300, 780, 0.8)) }
+  ];
+
+  var parts = ['.table-top', '.table-edge', '.table-apron'].map(function (q) { return document.querySelector(q); });
+  var shelf = document.querySelector('.shelf-wrap');
+  var current = 0;
+  try { current = Number(localStorage.getItem('bg')) || 0; } catch (e) {}
+  if (!BGS[current]) current = 0;
+
+  function applyBg() {
+    var b = BGS[current];
+    scene.style.background = b.bg;
+    parts.forEach(function (el, i) { if (el) el.style.background = b.table[i]; });
+    if (shelf) shelf.style.visibility = b.shelf ? '' : 'hidden';
+  }
+
+  // ===== 3) زر القلم =====
+  var css = document.createElement('style');
+  css.textContent =
+    '#pen-btn{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;width:76px;height:76px;border-radius:50%;' +
+    'display:flex;align-items:center;justify-content:center;background:#8c5230;border:4px solid #fff8ee;cursor:pointer;' +
+    'box-shadow:0 6px 0 rgba(0,0,0,.25);touch-action:manipulation}' +
+    '#pen-btn:active{transform:translateX(-50%) translateY(3px)}' +
+    '#pen-btn:focus-visible{outline:4px solid #fff;outline-offset:3px}' +
+    'body.portrait #pen-btn{width:120px;height:120px;bottom:50px}' +
+    'body.portrait #pen-btn svg{width:70px;height:70px}';
+  document.head.appendChild(css);
+
+  var pen = document.createElement('button');
+  pen.id = 'pen-btn';
+  pen.type = 'button';
+  pen.innerHTML = '<svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">' +
+    '<g stroke="#0d0705" stroke-width="2.5" stroke-linejoin="round">' +
+    '<path d="M6 42 L10 30 L18 38 Z" fill="#f3d2a2"/>' +
+    '<path d="M10 30 L31 9 L39 17 L18 38 Z" fill="#ffc226"/>' +
+    '<path d="M31 9 L35 5 Q37 3 39 5 L43 9 Q45 11 43 13 L39 17 Z" fill="#ff8fb1"/></g>' +
+    '<path d="M6 42 L7.6 37 L11 40.4 Z" fill="#0d0705"/></svg>';
+  function label() {
+    var t = 'غيّر الخلفية (الحالية: ' + BGS[current].name + ')';
+    pen.title = t;
+    pen.setAttribute('aria-label', t);
+  }
+  pen.addEventListener('click', function () {
+    current = (current + 1) % BGS.length;
+    applyBg();
+    label();
+    try { localStorage.setItem('bg', String(current)); } catch (e) {}
+  });
+  stage.appendChild(pen);
+
+  // القلم يطلع في الصفحة الرئيسية بس
+  new MutationObserver(function () {
+    pen.style.display = home.classList.contains('active') ? '' : 'none';
+  }).observe(home, { attributes: true, attributeFilter: ['class'] });
+
+  applyBg();
+  label();
+})();
+</script>
 </body> <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/ready-skins.js?v=10"></script>
 <script src="/char3d.js?v=4"></script>
