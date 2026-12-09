@@ -21,6 +21,7 @@ function norm(s) {
 module.exports = function (io) {
   const nsp = io.of('/top10');
   const rooms = {};
+  console.log('توب 10 جاهز على مسار /top10');
 
   function makeCode() {
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -133,6 +134,7 @@ module.exports = function (io) {
   }
 
   nsp.on('connection', socket => {
+    console.log('توب 10: لاعب اتصل');
     // يشغّل الحدث بس إذا اللاعب داخل غرفة
     function on(event, fn) {
       socket.on(event, d => {
