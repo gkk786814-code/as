@@ -314,6 +314,18 @@ body.portrait .tcard .tpic { height:320px; }
       <button class="menu-btn back" id="dr-back"><span>رجوع للأطوار</span></button>
     </section>
 
+    <!-- تعفن دماغي: إنشاء غرفة / انضمام (يودّي لصفحة brainrot.html) -->
+    <section class="screen" id="screen-brainrot">
+      <h2 class="screen-title">تعفن دماغي</h2>
+      <input class="field" id="br-name" maxlength="20" placeholder="اسمك" autocomplete="off">
+      <button class="menu-btn back" id="br-create"><span>إنشاء غرفة</span></button>
+      <p class="divider">أو ادخل بكود</p>
+      <input class="field code" id="br-code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters">
+      <button class="menu-btn back" id="br-join"><span>دخول الغرفة</span></button>
+      <p class="error" id="br-error"></p>
+      <button class="menu-btn back" id="br-back"><span>رجوع للأطوار</span></button>
+    </section>
+
     <!-- توب 10: إنشاء غرفة / انضمام (بعد اختيار 1v1 أو 2v2) -->
     <section class="screen" id="screen-t10">
       <h2 class="screen-title" id="t10-title">توب 10</h2>
@@ -389,6 +401,23 @@ body.portrait .tcard .tpic { height:320px; }
 <path d="M89 122 H111 Q118 154 100 184 Q82 154 89 122 Z" fill="#e0574a"/>
 </g></g>
 </svg></span><span class="name">خمن الرسمة</span></button>
+<!-- تعفن دماغي: الصورة مخ دايخ وعليه عفن -->
+<button class="mode" data-mode="brainrot"><span class="pic"><svg viewBox="0 0 200 200" aria-hidden="true">
+<g stroke="#0d0705" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<path d="M100 36 C72 18 32 34 36 70 C16 82 20 114 40 124 C38 150 68 166 92 152 L92 176 H108 L108 152 C132 166 162 150 160 124 C180 114 184 82 164 70 C168 34 128 18 100 36 Z" fill="#ff9fb5"/>
+<path d="M100 38 V150" fill="none"/>
+<path d="M56 62 C68 56 76 64 72 76 M44 98 C58 96 66 106 60 118 M144 62 C132 56 124 64 128 76 M156 98 C142 96 134 106 140 118" fill="none" stroke-width="5"/>
+</g>
+<g fill="#7ec850" stroke="#0d0705" stroke-width="4">
+<circle cx="60" cy="140" r="9"/><circle cx="142" cy="46" r="8"/><circle cx="150" cy="138" r="7"/><circle cx="48" cy="52" r="6"/>
+</g>
+<g stroke="#0d0705" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="78" cy="96" r="14" fill="#fff"/><circle cx="122" cy="96" r="14" fill="#fff"/>
+<path d="M78 96 m0 0 a3 3 0 0 1 5 2 a6 6 0 0 1 -10 2 a9 9 0 0 1 14 -8" fill="none" stroke-width="3.5"/>
+<path d="M122 96 m0 0 a3 3 0 0 1 5 2 a6 6 0 0 1 -10 2 a9 9 0 0 1 14 -8" fill="none" stroke-width="3.5"/>
+<path d="M82 128 Q100 138 118 126" fill="none"/>
+</g>
+</svg></span><span class="name">تعفن دماغي</span></button>
     </div>
     <div class="bar">
       <button class="arrow" id="go-left" aria-label="يسار">◀</button>
@@ -861,6 +890,7 @@ track.addEventListener('click', function (e) {
   else if (m === 'top10') { closeModes(); openT10(); }
   else if (m === 'mafia') { closeModes(); showScreen('mafia'); }
   else if (m === 'draw') { closeModes(); showScreen('draw'); }
+  else if (m === 'brainrot') { closeModes(); showScreen('brainrot'); }
 });
 
 // ===== رسم سكنات اللعبة (الأشباح) على كروت توب 10 =====
@@ -1066,6 +1096,27 @@ document.getElementById('dr-join').addEventListener('click', function () {
   var code = drCode.value.trim().toUpperCase();
   if (code.length !== 4) { drError.textContent = 'الكود 4 حروف'; drCode.focus(); return; }
   drGo('join', code);
+});
+
+// ===== تعفن دماغي =====
+var brName = document.getElementById('br-name'), brCode = document.getElementById('br-code'), brError = document.getElementById('br-error');
+try { brName.value = localStorage.getItem('playerName') || ''; } catch (e) {}
+document.getElementById('br-back').addEventListener('click', function () { showScreen('home'); openModes(); });
+function brGo(action, code) {
+  var n = brName.value.trim();
+  if (!n) { brError.textContent = 'اكتب اسمك أول'; brName.focus(); return; }
+  try { localStorage.setItem('playerName', n); localStorage.setItem('look', JSON.stringify(look)); } catch (e) {}
+  nameInput.value = n; saveAccount();
+  var url = '/brainrot.html?action=' + action + '&name=' + encodeURIComponent(n);   // غيّر اسم الصفحة إذا ملف اللعبة عندك باسم ثاني
+  if (code) url += '&code=' + encodeURIComponent(code);
+  if (qs.get('mobile') === '1') url += '&mobile=1';
+  location.href = url;
+}
+document.getElementById('br-create').addEventListener('click', function () { brGo('create'); });
+document.getElementById('br-join').addEventListener('click', function () {
+  var code = brCode.value.trim().toUpperCase();
+  if (code.length !== 4) { brError.textContent = 'الكود 4 حروف'; brCode.focus(); return; }
+  brGo('join', code);
 });
 
 document.getElementById('go-left').addEventListener('click', function () { track.scrollBy({ left: -track.clientWidth * 0.6 }); });
