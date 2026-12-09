@@ -117,6 +117,44 @@ body.mobile #phaseChip small#phaseTimer { font-size:16px; }
 body.mobile #myRole { top:6px; font-size:14px; padding:3px 10px; }
 body.mobile #roomChip { top:6px; font-size:14px; padding:2px 10px; } body.mobile #testBadge { top:62px; }
 body.mobile .btn { font-size:15px; padding:4px 10px; }
+
+/* ===== إخفاء/تصغير الواجهة ===== */
+body.hudoff #myRole, body.hudoff #roomChip, body.hudoff #testBadge, body.hudoff #hint { display:none !important; }
+#pick h3, #setup h3 { cursor:pointer; user-select:none; -webkit-user-select:none; }
+#pick.min > *:not(h3), #setup.min > *:not(h3) { display:none; }
+#pick.min, #setup.min { padding-bottom:6px; }
+/* ===== تعفن دماغ (فلابي بيرد) + شاشة الموت ===== */
+#brain { position:fixed; inset:0; z-index:37; background:rgba(0,0,0,.85); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:6px; box-sizing:border-box; }
+#brain h2 { margin:0; font:700 28px "Lalezar","Cairo",sans-serif; color:#ffd27a; }
+#brainCv { height:min(480px, calc(100vh - 130px)); width:auto; border:4px solid #d9a85b; border-radius:14px; touch-action:none; cursor:pointer; }
+#deathFx { position:fixed; inset:0; z-index:34; pointer-events:none; display:flex; flex-direction:column; align-items:center; justify-content:center; font:700 90px "Lalezar","Cairo",sans-serif; color:#fff; text-shadow:0 6px 0 #5b0f0f; background:radial-gradient(circle, rgba(120,0,0,.2), rgba(120,0,0,.8)); animation:deathfx 2.4s forwards; }
+#deathFx small { font:700 28px "Cairo",sans-serif; }
+@keyframes deathfx { 0% { opacity:0; } 15% { opacity:1; } 70% { opacity:1; } 100% { opacity:0; } }
+/* ===== نسخة الجوال: أنظف وأصغر ===== */
+body.mobile #bar { bottom:8px; left:8px; gap:5px; max-width:50vw; }
+body.mobile .btn { font-size:13px; padding:3px 9px; border-width:2px; border-radius:9px; }
+body.mobile #pick, body.mobile #setup { top:50px; right:6px; width:178px; padding:5px 8px; max-height:calc(100vh - 120px); border-width:2px; border-radius:10px; }
+body.mobile #pick h3, body.mobile #setup h3 { font-size:15px; margin-bottom:3px; }
+body.mobile #pick .opt { font-size:14px; padding:2px 6px; margin:3px 0; border-width:2px; gap:5px; }
+body.mobile #pick .opt svg { width:22px; height:26px; }
+body.mobile #pick .opt .tag { font-size:10px; }
+body.mobile #pick .res { font-size:13px; margin-top:4px; }
+body.mobile #setup .lbl { font-size:13px; } body.mobile #setup .chip { font-size:12px; padding:1px 6px; border-width:2px; } body.mobile #setup .note { font-size:11px; }
+body.mobile #myRole { top:5px; right:6px; font-size:12px; padding:2px 8px; border-width:2px; border-radius:10px; }
+body.mobile #roomChip { top:5px; left:6px; font-size:11px; padding:1px 8px; border-width:2px; border-radius:10px; }
+body.mobile #roomChip small { display:none; } body.mobile #roomChip b { font-size:16px; letter-spacing:2px; }
+body.mobile #phaseChip { font-size:13px; padding:2px 12px; top:4px; border-width:2px; border-radius:12px; }
+body.mobile #phaseChip small { font-size:11px; } body.mobile #phaseChip small#phaseTimer { font-size:14px; }
+body.mobile #testBadge { top:40px; font-size:11px; padding:1px 8px; }
+body.mobile #toast { top:48px; font-size:14px; padding:3px 12px; }
+body.mobile #mchat { top:50px; left:6px; width:190px; padding:5px 8px; border-width:2px; }
+body.mobile #mchat h3 { font-size:15px; margin-bottom:3px; } body.mobile #mlog { height:70px; font-size:13px; }
+body.mobile #bigStart { top:50%; bottom:auto; transform:translate(-50%,-50%); font-size:22px; padding:4px 26px; border-width:3px; }
+body.mobile .tb { width:58px; height:58px; font-size:22px; }
+body.mobile #menuBox { padding:8px 16px 12px; } body.mobile #menuBox h2 { font-size:26px; margin-bottom:2px; }
+body.mobile #menuCode { font-size:38px; margin-bottom:6px; } body.mobile #menuBox .mbtn { font-size:15px; padding:5px 8px; margin:5px 0; border-width:3px; }
+body.mobile #menuBox .panel { font-size:13px; padding:6px 10px; }
+body.mobile #deathFx { font-size:56px; }
 </style>
 </head>
 <body>
@@ -129,7 +167,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
 <div id="toast" class="hide"></div>
 <div id="hint" class="hide"></div>
 <div id="pick" class="hide"></div>
-<div id="setup" class="hide"><h3>⚙️ إعدادات اللعبة</h3><div class="lbl">⏱ وقت الاجتماع (النقاش)</div><div id="meetOpts"></div><div class="note" id="setNote"></div></div>
+<div id="setup" class="hide"><h3 id="setH">⚙️ إعدادات اللعبة ▾</h3><div class="lbl">⏱ وقت الاجتماع (النقاش)</div><div id="meetOpts"></div><div class="note" id="setNote"></div></div>
 <div id="mchat" class="hide"><h3>🔪 جوة المافيا</h3><div id="mlog"></div>
   <div id="mrow"><input id="minput" maxlength="120" placeholder="اكتب تعليق للمافيا..." autocomplete="off"><button class="btn" id="msend">إرسال</button></div></div>
 <button id="bigStart" class="hide">▶ ابدأ اللعبة<small></small></button>
@@ -137,6 +175,8 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   <button class="btn dis" id="startBtn">▶ ابدأ (R)</button>
   <button class="btn" id="testBtn">🧪 تجريب بالبوتات</button>
   <button class="btn hide" id="nextBtn">التالي ▶ (N)</button>
+  <button class="btn hide" id="brainBtn">🧠 تعفن دماغ <span class="hk">(B)</span></button>
+  <button class="btn hide" id="dieBtn">💀 موّتني (تجربة) <span class="hk">(K)</span></button>
   <button class="btn" id="escBtn">☰ القائمة <span class="hk">(Esc)</span></button>
   <button class="btn hide" id="roleBtn">🎭 بدّل دوري</button>
   <button class="btn hide" id="endTestBtn">↩ لعبة جديدة</button>
@@ -155,6 +195,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     <div class="panel">
       <label>حساسية الماوس <input type="range" id="sensR" min="1" max="10" value="5"></label>
       <label>منظور الشخص الأول <input type="checkbox" id="fpChk"></label>
+      <label>إخفاء بطاقتي وكود الغرفة والتلميحات <input type="checkbox" id="hudChk"></label>
     </div>
   </details>
   <button class="mbtn" id="mHelp">🎮 طريقة اللعب</button>
@@ -162,12 +203,17 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     <b>الحركة:</b> W A S D • <b>ركض:</b> Shift • <b>نقز:</b> Space<br>
     <b>جلوس/قيام:</b> U • <b>المنظور:</b> V • <b>بطاقتك:</b> C<br>
     <b>الماوس:</b> G يحرره ويقفله • <b>القائمة:</b> Esc • <b>شات المافيا:</b> Enter<br>
+    <b>تعفن دماغ:</b> B (للمتفرج والكابتن) • <b>تصغير اللوحات:</b> اضغط على عنوانها<br>
     <b>الأدوار:</b> المافيا يذبحون، الدكتور يحمي، الشايب يسأل عن لاعب، والمواطنين يكشفون المافيا بالنقاش والتصويت.
   </div>
+  <button class="mbtn hide" id="mBrain">🧠 تعفن دماغ</button>
   <button class="mbtn" id="mCopy">نسخ الكود</button>
   <button class="mbtn" id="mResume">كمل اللعب</button>
   <button class="mbtn" id="mHome">رجوع للقائمة الرئيسية</button>
 </div></div>
+
+<div id="brain" class="hide"><h2>🧠 تعفن دماغ</h2><canvas id="brainCv" width="320" height="480"></canvas><button class="btn" id="brainX">✕ رجوع للمتابعة (Esc)</button></div>
+<div id="deathFx" class="hide">💀 انقتلت<small>صرت متفرج وتتابع اللعبة</small></div>
 
 <div id="rotate">🔄 قلّب جوالك بالعرض عشان تلعب</div>
 <div id="tui">
@@ -175,6 +221,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   <button class="tb" id="tjump" style="right:22px;bottom:22px;">⬆️</button>
   <button class="tb" id="tsit" style="right:104px;bottom:22px;">🪑</button>
   <button class="tb" id="tview" style="right:22px;bottom:104px;">👁️</button>
+  <button class="tb" id="tdown" style="right:104px;bottom:104px;display:none;">⬇️</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -849,6 +896,11 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     $('endTestBtn').classList.toggle('hide', !(G.test || G.phase === 'end'));
     $('roleBtn').classList.toggle('hide', !(G.test && G.dealt));
     $('testBadge').classList.toggle('hide', !G.test);
+    var deadMe = G.dealt && !myP().alive;
+    $('brainBtn').classList.toggle('hide', !(G.host || deadMe));
+    $('mBrain').classList.toggle('hide', !(G.host || deadMe));
+    $('dieBtn').classList.toggle('hide', !(G.test && G.dealt));
+    $('dieBtn').firstChild.textContent = myP().alive ? '💀 موّتني (تجربة) ' : '😇 أحيني ';
   }
   var MEET_OPTS = [[30, '30 ثانية'], [60, 'دقيقة'], [120, 'دقيقتين'], [180, '3 دقايق'], [300, '5 دقايق']];
   function renderSetup() {
@@ -901,6 +953,8 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     box.textContent = '';
     var h = document.createElement('h3');
     h.textContent = ph === 'elder' ? 'مين تسأل عنه؟' : ph === 'mafia' ? 'مين تذبحون؟' : ph === 'vote' ? 'مين تطرده؟' : 'مين تحميه؟';
+    h.textContent += box.classList.contains('min') ? ' ▴' : ' ▾';
+    h.addEventListener('click', function () { box.classList.toggle('min'); renderPick(); });
     box.appendChild(h);
     var my = ph === 'mafia' ? G.mvotes[p.id] : ph === 'vote' ? G.votes[p.id] : pickSel;
     var mateV = {};   // رقم الضحية -> أسماء زملائك اللي اختاروه
@@ -962,11 +1016,16 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
 
   // ===== التحكم =====
   var keys = {};
-  var soft = false, menuOpen = false, sens = 1;
+  var soft = false, menuOpen = false, sens = 1, brainOpen = false, downHeld = false;
   function softUnlock() { if (document.pointerLockElement === canvas) { soft = true; document.exitPointerLock(); } }   // فك قفل بدون ما تطلع القائمة
   function lockPtr() { if (isMobile) return; try { canvas.requestPointerLock(); } catch (e) {} }
   addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Enter') sendMChat(); else if (e.code === 'Escape') e.target.blur(); return; }
+    if (brainOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); closeBrain(); }
+      else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); if (!e.repeat) flap(); }
+      return;
+    }
     if (e.code === 'Escape') { e.preventDefault(); if (menuOpen) closeMenu(); else openMenu(); return; }
     if (menuOpen) return;
     if (e.code === 'Enter' && !$('mchat').classList.contains('hide')) { e.preventDefault(); if (document.pointerLockElement === canvas) softUnlock(); $('minput').focus(); return; }
@@ -979,16 +1038,81 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     if (e.code === 'KeyN') nextPhase();
     if (e.code === 'KeyR') startGame();
     if (e.code === 'KeyC' && G.dealt) showCard();
+    if (e.code === 'KeyB' && (G.host || (G.dealt && !myP().alive))) openBrain();
+    if (e.code === 'KeyK' && G.test && G.dealt) $('dieBtn').click();
   });
   addEventListener('keyup', function (e) { keys[e.code] = false; });
   addEventListener('contextmenu', function (e) { if (!(e.target && e.target.tagName === 'INPUT')) e.preventDefault(); });   // ما يفتح قائمة المتصفح بالكليك اليمين
   canvas.addEventListener('click', function () { if (G.dealt) lockPtr(); });
+  // ===== تعفن دماغ: فلابي بيرد (للمتفرج وللكابتن) =====
+  var bird = null, bestBird = 0, bt = 0, birdCtx = null, BW = 320, BH = 480, GROUND = 440, PIPE_W = 54, GAP = 135;
+  try { bestBird = +localStorage.getItem('birdBest') || 0; } catch (e) {}
+  function birdReset() { bird = { y: 200, vy: 0, pipes: [], t: 0, score: 0, dead: false, deadT: 0, started: false, x0: 0, spawn: 1.2 }; }
+  function flap() { if (!bird) return; if (bird.dead) { if (bird.deadT > 0.5) birdReset(); return; } bird.started = true; bird.vy = -300; }
+  function birdStep(dt) {
+    var b = bird; b.x0 = (b.x0 + dt * 130) % 24;
+    if (b.dead) { b.deadT += dt; b.vy += 900 * dt; b.y = Math.min(GROUND - 13, b.y + b.vy * dt); return; }
+    b.t += dt;
+    if (!b.started) { b.y = 200 + Math.sin(b.t * 5) * 8; return; }
+    b.vy += 900 * dt; b.y += b.vy * dt; b.spawn -= dt;
+    if (b.spawn <= 0) { b.spawn = 1.6; b.pipes.push({ x: BW + 10, top: 50 + Math.random() * (GROUND - GAP - 100), pass: false }); }
+    b.pipes.forEach(function (p) { p.x -= 130 * dt; if (!p.pass && p.x + PIPE_W < 80) { p.pass = true; b.score++; } });
+    b.pipes = b.pipes.filter(function (p) { return p.x > -PIPE_W - 10; });
+    var hit = b.y + 13 > GROUND || b.y - 13 < 0;
+    b.pipes.forEach(function (p) { if (93 > p.x && 67 < p.x + PIPE_W && (b.y - 13 < p.top || b.y + 13 > p.top + GAP)) hit = true; });
+    if (hit) { b.dead = true; b.vy = -150; if (b.score > bestBird) { bestBird = b.score; try { localStorage.setItem('birdBest', bestBird); } catch (e) {} } }
+  }
+  function birdDraw() {
+    var c = birdCtx || (birdCtx = $('brainCv').getContext('2d')), b = bird;
+    var g = c.createLinearGradient(0, 0, 0, BH); g.addColorStop(0, '#5ec3e8'); g.addColorStop(1, '#bdeaf5'); c.fillStyle = g; c.fillRect(0, 0, BW, BH);
+    c.fillStyle = 'rgba(255,255,255,.85)';
+    [[40, 70, 26], [210, 110, 32], [120, 190, 22]].forEach(function (q) { c.beginPath(); c.arc(q[0], q[1], q[2], 0, 7); c.arc(q[0] + q[2] * 0.9, q[1] + 4, q[2] * 0.8, 0, 7); c.fill(); });
+    c.fillStyle = '#4caf3a'; c.strokeStyle = '#2d6a22'; c.lineWidth = 3;
+    b.pipes.forEach(function (p) {
+      var by = p.top + GAP;
+      c.fillRect(p.x, 0, PIPE_W, p.top); c.strokeRect(p.x, -3, PIPE_W, p.top + 3);
+      c.fillRect(p.x - 4, p.top - 22, PIPE_W + 8, 22); c.strokeRect(p.x - 4, p.top - 22, PIPE_W + 8, 22);
+      c.fillRect(p.x, by, PIPE_W, GROUND - by); c.strokeRect(p.x, by, PIPE_W, GROUND - by + 3);
+      c.fillRect(p.x - 4, by, PIPE_W + 8, 22); c.strokeRect(p.x - 4, by, PIPE_W + 8, 22);
+    });
+    c.fillStyle = '#d9b26a'; c.fillRect(0, GROUND, BW, BH - GROUND); c.fillStyle = '#8bd04a'; c.fillRect(0, GROUND, BW, 10);
+    c.fillStyle = 'rgba(0,0,0,.12)'; for (var i = -1; i < 15; i++) c.fillRect(i * 24 - b.x0, GROUND + 10, 12, BH - GROUND);
+    c.save(); c.translate(80, b.y); c.rotate(Math.max(-0.5, Math.min(1.2, b.vy / 500)));
+    c.fillStyle = '#ffd23f'; c.strokeStyle = '#8a5a00'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(6, -4, 5, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#000'; c.beginPath(); c.arc(8, -4, 2, 0, 7); c.fill();
+    c.fillStyle = '#ff7a2f'; c.beginPath(); c.moveTo(12, 2); c.lineTo(23, 5); c.lineTo(12, 9); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#f0a800'; c.beginPath(); c.ellipse(-5, 4, 7, 5, Math.sin(b.t * 20) * 0.5, 0, 7); c.fill(); c.stroke();
+    c.restore();
+    c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#000'; c.fillStyle = '#fff'; c.lineWidth = 6;
+    function tx(t, x, y) { c.strokeText(t, x, y); c.fillText(t, x, y); }
+    c.font = '700 44px Lalezar, Cairo, sans-serif'; tx(String(b.score), BW / 2, 48);
+    c.font = '700 20px Cairo, sans-serif'; c.lineWidth = 4;
+    if (!b.started) tx('اضغط أو Space للطيران', BW / 2, 300);
+    if (b.dead) { tx('خسرت! 💀', BW / 2, 210); tx('الأفضل: ' + bestBird, BW / 2, 245); if (b.deadT > 0.5) tx('اضغط للإعادة', BW / 2, 280); }
+  }
+  function birdLoop(now) {
+    if (!brainOpen) return;
+    var dt = Math.min((now - bt) / 1000, 0.04); bt = now;
+    birdStep(dt); birdDraw(); requestAnimationFrame(birdLoop);
+  }
+  function openBrain() {
+    if (brainOpen) return;
+    if (menuOpen) { menuOpen = false; $('menu').classList.add('hide'); }
+    softUnlock(); keys = {}; brainOpen = true; $('brain').classList.remove('hide');
+    birdReset(); bt = performance.now(); requestAnimationFrame(birdLoop);
+  }
+  function closeBrain() {
+    if (!brainOpen) return;
+    brainOpen = false; $('brain').classList.add('hide');
+    if (G.dealt) lockPtr();
+  }
+
   // ===== قائمة Esc =====
   function openMenu() {
-    if (menuOpen) return;
+    if (menuOpen || brainOpen) return;
     menuOpen = true; keys = {}; softUnlock();
     $('menuCode').textContent = ROOM.split('').join(' ');
-    $('fpChk').checked = me.fp; $('mCopy').textContent = 'نسخ الكود';
+    $('fpChk').checked = me.fp; $('hudChk').checked = document.body.classList.contains('hudoff'); $('mCopy').textContent = 'نسخ الكود';
     $('menu').classList.remove('hide');
   }
   function closeMenu() {
@@ -1002,6 +1126,16 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     if (G.dealt && !menuOpen && $('cardWrap').classList.contains('hide')) openMenu();   // Esc وانت متحكم بالماوس
   });
   $('escBtn').addEventListener('click', openMenu);
+  $('hudChk').addEventListener('change', function () { document.body.classList.toggle('hudoff', this.checked); });
+  $('setH').addEventListener('click', function () { var b = $('setup'); b.classList.toggle('min'); this.textContent = '⚙️ إعدادات اللعبة' + (b.classList.contains('min') ? ' ▴' : ' ▾'); });
+  $('brainBtn').addEventListener('click', openBrain);
+  $('mBrain').addEventListener('click', openBrain);
+  $('brainX').addEventListener('click', closeBrain);
+  $('brainCv').addEventListener('pointerdown', function (e) { e.preventDefault(); flap(); });
+  $('dieBtn').addEventListener('click', function () {   // تجربة الموت (وضع التجربة بس)
+    var p = myP(); p.alive = !p.alive; applyPhase(); refreshUI();
+    toast(p.alive ? '😇 رجعت للحياة' : '💀 مت — هذا وضع المتفرج');
+  });
   $('mResume').addEventListener('click', closeMenu);
   $('menu').addEventListener('click', function (e) { if (e.target === $('menu')) closeMenu(); });
   $('mHelp').addEventListener('click', function () { $('helpBody').classList.toggle('hide'); });
@@ -1085,6 +1219,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   bindBtn('tjump', function () { jumpHeld = true; if (me.seat >= 0) standUp(); else me.jumpBuf = 0.12; }, function () { jumpHeld = false; });
   bindBtn('tsit', function () { if (me.seat >= 0) standUp(); else if (me.seat < 0) trySit(); });
   bindBtn('tview', function () { me.fp = !me.fp; });
+  bindBtn('tdown', function () { downHeld = true; }, function () { downHeld = false; });
 
   addEventListener('resize', function () { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -1101,13 +1236,19 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
   function frame(now) {
     var dt = Math.min((now - last) / 1000, 0.05); last = now;
     var spec = G.dealt && !myP().alive;   // المقتول يصير متفرج: يطير بحرية وما يتدخل
-    if (spec && !specOn) { specOn = true; me.seat = -1; me.tw = null; me.y = Math.max(me.y, 1.2); toast('👻 انقتلت! صرت متفرج'); }
-    if (!spec) specOn = false;
+    if (spec !== specOn) {
+      specOn = spec; $('tdown').style.display = spec ? 'block' : 'none'; updateButtons();
+      if (spec) {
+        me.seat = -1; me.tw = null; me.y = Math.max(me.y, 1.2);
+        var fx = $('deathFx'); fx.classList.remove('hide'); fx.style.animation = 'none'; void fx.offsetWidth; fx.style.animation = '';
+        setTimeout(function () { fx.classList.add('hide'); }, 2400);
+      } else { me.y = 0; me.vy = 0; }
+    }
     var f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     var s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     var speed = (keys.ShiftLeft || keys.ShiftRight) ? RUN : WALK;
     if (joy.mag > 0) { f = joy.f; s = joy.s; speed = joy.mag > 0.92 ? RUN : 1.5 + 3 * joy.mag; }
-    if (menuOpen) { f = 0; s = 0; }
+    if (menuOpen || brainOpen) { f = 0; s = 0; }
     if (spec) speed *= 1.4;
     var moving = f !== 0 || s !== 0;
     var locked = G.dealt && me.seat >= 0;
@@ -1134,7 +1275,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     jcoy = me.onGround ? 0.1 : jcoy - dt; me.jumpBuf = (me.jumpBuf || 0) - dt;
     if (jumpHeld && me.seat < 0) me.jumpBuf = 0.12;
     if (me.seat < 0 && !me.tw && me.jumpBuf > 0 && jcoy > 0) { me.vy = JUMP_V; me.onGround = false; jcoy = 0; me.jumpBuf = 0; }
-    if (spec) { me.vy = 0; me.onGround = false; me.y = clamp(me.y + ((keys.Space ? 1 : 0) - (keys.KeyX ? 1 : 0)) * 5 * dt, 0.3, 8); }
+    if (spec) { me.vy = 0; me.onGround = false; me.y = clamp(me.y + (((keys.Space || jumpHeld) ? 1 : 0) - ((keys.KeyX || downHeld) ? 1 : 0)) * 5 * dt, 0.3, 8); }
     else {
       me.vy = Math.max(me.vy - GRAV * dt, -30); me.y += me.vy * dt;
       var gh = groundAt(me.x, me.z);
@@ -1185,7 +1326,7 @@ body.mobile .btn { font-size:15px; padding:4px 10px; }
     if (hintT <= 0) {   // التلميح يتحدث 5 مرات بالثانية بس
       hintT = 0.2;
       var h = '';
-      if (spec) h = '👻 متفرج • WASD تحرك • Space فوق • X تحت';
+      if (spec) h = '👻 متفرج • WASD تحرك • Space فوق • X تحت • B تعفن دماغ';
       else if (me.seat >= 0) h = isMobile ? '' : '🪑 اضغط U أو Space للقيام';
       else if (me.seat < 0 && !me.tw && nearestSeat() >= 0 && !isMobile) h = G.dealt ? '🪑 اضغط U للرجوع لكرسيك' : '🪑 اضغط U للجلوس';
       else if (!G.dealt && !isMobile) h = G.host ? 'اضغط R لبدء اللعبة (لازم ' + MIN_PLAYERS + ' لاعبين) أو جرّب 🧪 • G لتحرير الماوس' : '⏳ بانتظار الكابتن يبدأ اللعبة';
