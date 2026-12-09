@@ -302,6 +302,18 @@ body.portrait .tcard .tpic { height:320px; }
       <button class="menu-btn back" id="mf-back"><span>رجوع للأطوار</span></button>
     </section>
 
+    <!-- خمن الرسمة: إنشاء غرفة / انضمام (يودّي لصفحة draw.html) -->
+    <section class="screen" id="screen-draw">
+      <h2 class="screen-title">خمن الرسمة</h2>
+      <input class="field" id="dr-name" maxlength="20" placeholder="اسمك" autocomplete="off">
+      <button class="menu-btn back" id="dr-create"><span>إنشاء غرفة</span></button>
+      <p class="divider">أو ادخل بكود</p>
+      <input class="field code" id="dr-code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters">
+      <button class="menu-btn back" id="dr-join"><span>دخول الغرفة</span></button>
+      <p class="error" id="dr-error"></p>
+      <button class="menu-btn back" id="dr-back"><span>رجوع للأطوار</span></button>
+    </section>
+
     <!-- توب 10: إنشاء غرفة / انضمام (بعد اختيار 1v1 أو 2v2) -->
     <section class="screen" id="screen-t10">
       <h2 class="screen-title" id="t10-title">توب 10</h2>
@@ -848,7 +860,7 @@ track.addEventListener('click', function (e) {
   else if (m === 'peck') { closeModes(); showScreen('manqara'); }
   else if (m === 'top10') { closeModes(); openT10(); }
   else if (m === 'mafia') { closeModes(); showScreen('mafia'); }
-  else if (m === 'draw') toast('طور خمن الرسمة قريبًا');
+  else if (m === 'draw') { closeModes(); showScreen('draw'); }
 });
 
 // ===== رسم سكنات اللعبة (الأشباح) على كروت توب 10 =====
@@ -1033,6 +1045,27 @@ document.getElementById('mf-join').addEventListener('click', function () {
   var code = mfCode.value.trim().toUpperCase();
   if (code.length !== 4) { mfError.textContent = 'الكود 4 حروف'; mfCode.focus(); return; }
   mfGo('join', code);
+});
+
+// ===== خمن الرسمة =====
+var drName = document.getElementById('dr-name'), drCode = document.getElementById('dr-code'), drError = document.getElementById('dr-error');
+try { drName.value = localStorage.getItem('playerName') || ''; } catch (e) {}
+document.getElementById('dr-back').addEventListener('click', function () { showScreen('home'); openModes(); });
+function drGo(action, code) {
+  var n = drName.value.trim();
+  if (!n) { drError.textContent = 'اكتب اسمك أول'; drName.focus(); return; }
+  try { localStorage.setItem('playerName', n); localStorage.setItem('look', JSON.stringify(look)); } catch (e) {}
+  nameInput.value = n; saveAccount();
+  var url = '/draw.html?action=' + action + '&name=' + encodeURIComponent(n);
+  if (code) url += '&code=' + encodeURIComponent(code);
+  if (qs.get('mobile') === '1') url += '&mobile=1';
+  location.href = url;
+}
+document.getElementById('dr-create').addEventListener('click', function () { drGo('create'); });
+document.getElementById('dr-join').addEventListener('click', function () {
+  var code = drCode.value.trim().toUpperCase();
+  if (code.length !== 4) { drError.textContent = 'الكود 4 حروف'; drCode.focus(); return; }
+  drGo('join', code);
 });
 
 document.getElementById('go-left').addEventListener('click', function () { track.scrollBy({ left: -track.clientWidth * 0.6 }); });
