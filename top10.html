@@ -120,7 +120,7 @@ if (!window.io) {
   $('toast').classList.add('show');
 }
 var socket = window.io ? io('/top10') : { on: function () {}, emit: function () {} };
-var state = null, picked = null, toastTimer;
+var state = null, picked = null, toastTimer, lastError = '';
 var NAMES = { red: 'الأحمر', blue: 'الأزرق', solo: 'نقاطك' };
 
 function show(v) {
@@ -154,7 +154,7 @@ try { $('name').value = localStorage.getItem('playerName') || ''; } catch (e) {}
 $('home').onclick = function () { location.href = '/'; };
 // ما نرسل شي وإحنا مو متصلين
 function ask(ev, data) {
-  if (!socket.connected) { toast('ما فيه اتصال بالسيرفر، انتظر شوي'); return; }
+  if (!socket.connected) { toast('ما فيه اتصال بالسيرفر' + (lastError ? ' (' + lastError + ')' : '، انتظر شوي')); return; }
   socket.emit(ev, data);
 }
 $('solo').onclick = function () { ask('solo', myName()); };
@@ -264,7 +264,8 @@ socket.on('state', function (s) {
 });
 socket.on('msg', toast);
 socket.on('connect_error', function (err) {
-  toast(err && err.message === 'Invalid namespace' ? 'توب 10 مو مربوط في server.js' : 'ما قدرنا نتصل بالسيرفر');
+  lastError = (err && err.message) || 'سبب غير معروف';
+  toast(lastError === 'Invalid namespace' ? 'السيرفر الشغال ما فيه توب 10، أعد تشغيله' : 'ما قدرنا نتصل بالسيرفر (' + lastError + ')');
 });
 socket.on('closed', function () { state = null; show('type'); toast('صاحب الغرفة طلع، انحذفت الغرفة'); });
 socket.on('disconnect', function () { state = null; show('type'); toast('انقطع الاتصال'); });
