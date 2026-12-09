@@ -351,6 +351,38 @@ function closeRoom() { closed = true; render(); }
 function norm(s) {
   return String(s).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 }
+// مطابقة مرنة للتخمين: التاء المربوطة/الهاء، الهمزات، ال التعريف، التكرار، وأخطاء إملائية بسيطة
+function fz(s) {
+  var t = norm(s).replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '').replace(/پ/g, 'ب').replace(/ڤ/g, 'ف').replace(/چ/g, 'ك')
+    .replace(/[^\u0621-\u064Aa-z0-9 ]/g, '').replace(/\s+/g, '');
+  if (t.length > 3 && t.indexOf('ال') === 0) t = t.slice(2);
+  return t.replace(/(.)\1+/g, '$1');
+}
+function lev(a, b) {
+  var prev = [], i, j;
+  for (j = 0; j <= b.length; j++) prev[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    var cur2 = [i];
+    for (j = 1; j <= b.length; j++) cur2[j] = Math.min(prev[j] + 1, cur2[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+    prev = cur2;
+  }
+  return prev[b.length];
+}
+function isMatch(guess, word) {
+  var g = fz(guess), w = fz(word);
+  if (!g) return false;
+  if (g === w) return true;
+  var L = Math.max(g.length, w.length);
+  if (L < 4) return false;
+  var d = lev(g, w);
+  if (d > (L >= 8 ? 2 : 1)) return false;
+  // لو التخمين أقرب لكلمة ثانية معروفة ما نحسبه
+  for (var i = 0; i < WORDS.length; i++) {
+    var x = fz(WORDS[i]);
+    if (x !== w && lev(g, x) < d) return false;
+  }
+  return true;
+}
 // الكلمات المستخدمة ما تتكرر (ننساها بس لما تخلص كل الكلمات)
 var usedWords = [];
 try { usedWords = JSON.parse(localStorage.getItem('usedWords') || '[]'); if (!Array.isArray(usedWords)) usedWords = []; } catch (e) { usedWords = []; }
@@ -398,7 +430,7 @@ function hostPick(word) {
 function hostGuess(id, text) {
   if (!players[id]) return;
   if (S.phase !== 'draw' || id === S.drawerId || S.guessed[id]) return;
-  if (norm(text) === norm(secret)) {
+  if (isMatch(text, secret)) {
     S.guessed[id] = true;
     var left = Math.max(0, S.deadline - Date.now());
     players[id].score += 50 + Math.round(left / DRAW_MS * 50);
