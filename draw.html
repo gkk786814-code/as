@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>خمن الرسمة</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&family=Lalezar&display=swap" rel="stylesheet">
+<style>
+:root { --ink:#4a2c1a; --wall:#fbeedd; --wood:#d68b52; --dark:#8c5230; --line:#6e3d20; }
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; }
+body { font-family:"Cairo", Tahoma, Arial, sans-serif; color:var(--ink); background:var(--wall); overflow:hidden; }
+#app { direction:ltr; display:flex; height:100%; }
+
+/* ===== القائمة اللي على اليسار ===== */
+#side { flex:none; width:230px; height:100%; overflow-y:auto; direction:rtl; padding:14px 12px;
+  background:var(--wood); border-right:5px solid var(--line); display:flex; flex-direction:column; gap:10px; }
+#side h3 { font:400 30px "Lalezar","Cairo",sans-serif; color:#fff; text-shadow:2px 2px 0 #6b3a1e; text-align:center; }
+.pl { display:flex; align-items:center; gap:10px; padding:6px 10px; background:rgba(60,30,12,.28); border:3px solid var(--line); border-radius:16px; }
+.pl.me { background:#fff8ee; }
+.pl .face { flex:none; width:58px; height:58px; border-radius:50%; background:#f2d3a8; border:3px solid var(--line); overflow:hidden; }
+.pl .face svg { width:100%; height:100%; display:block; }
+.pl .nm { flex:1; min-width:0; font-weight:700; font-size:20px; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pl.me .nm { color:var(--ink); }
+.pl .sc { font-weight:700; font-size:16px; color:#ffe9a8; }
+.pl.me .sc { color:var(--dark); }
+
+/* ===== المنطقة الرئيسية ===== */
+#main { flex:1; min-width:0; direction:rtl; display:flex; flex-direction:column; padding:12px 16px; gap:10px; }
+#top { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.tag { font:700 20px "Cairo",sans-serif; color:#fff; background:var(--dark); border:3px solid var(--line); border-radius:14px; padding:4px 16px; }
+.tag b { direction:ltr; display:inline-block; letter-spacing:4px; }
+#word { font:400 40px "Lalezar","Cairo",sans-serif; color:var(--ink); }
+.btn { font:700 20px "Cairo",sans-serif; color:#fff; background:var(--dark); border:3px solid var(--line); border-radius:14px; padding:4px 18px; cursor:pointer; }
+.btn:hover { background:#9c5e38; }
+#cwrap { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+canvas { background:#fff; border:5px solid var(--line); border-radius:18px; touch-action:none; cursor:crosshair; max-width:100%; max-height:100%; box-shadow:0 8px 0 rgba(107,58,30,.3); }
+#tools { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
+.sw { width:38px; height:38px; border-radius:50%; border:3px solid var(--ink); cursor:pointer; }
+.sw.on { outline:4px solid var(--dark); outline-offset:2px; }
+input[type=range] { width:120px; accent-color:var(--dark); }
+
+@media (max-width:700px) { #side { width:130px; padding:8px 6px; } .pl { padding:4px; gap:6px; } .pl .face { width:40px; height:40px; } .pl .nm { font-size:15px; } #side h3 { font-size:22px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side"><h3>اللاعبين</h3><div id="plist" style="display:flex;flex-direction:column;gap:10px"></div></aside>
+  <section id="main">
+    <div id="top">
+      <span class="tag">الغرفة: <b id="code">----</b></span>
+      <span id="word"></span>
+      <button class="btn" id="back">خروج</button>
+    </div>
+    <div id="cwrap"><canvas id="cv" width="1000" height="640"></canvas></div>
+    <div id="tools">
+      <span id="cols" style="display:flex;gap:8px"></span>
+      <input type="range" id="size" min="2" max="40" value="8" aria-label="حجم الفرشاة">
+      <button class="btn" id="eraser">ممحاة</button>
+      <button class="btn" id="clear">مسح</button>
+      <button class="btn" id="nextw">كلمة جديدة</button>
+    </div>
+  </section>
+</div>
+
+<script>
+var qs = new URLSearchParams(location.search);
+var DEFAULT_LOOK = { color:'#ffffff', hat:'none', glasses:'none', mask:'none', beard:'none', shirt:'none', jacket:'none', tie:'none', neck:'none', extra:'none' };
+var look = Object.assign({}, DEFAULT_LOOK);
+try { var sv = JSON.parse(localStorage.getItem('look') || 'null'); if (sv) Object.keys(look).forEach(function (k) { if (typeof sv[k] === 'string') look[k] = sv[k]; }); } catch (e) {}
+
+var myName = (qs.get('name') || '').trim() || 'لاعب';
+var action = qs.get('action') || 'create';
+var roomCode = (qs.get('code') || '').toUpperCase();
+if (action === 'create' || !roomCode) roomCode = Array.from({ length: 4 }, function () { return 'ABCDEFGHJKLMNPQRSTUVWXYZ'.charAt(Math.floor(Math.random() * 24)); }).join('');
+document.getElementById('code').textContent = roomCode;
+document.getElementById('back').onclick = function () { location.href = '/index.html'; };
+
+// ===== وجه الشبح (2D) =====
+function darker(hex, k) {
+  var n = parseInt(hex.slice(1), 16);
+  return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(v * k); }).join(',') + ')';
+}
+function faceSVG(lk0, id) {
+  var lk = Object.assign({}, DEFAULT_LOOK, lk0);
+  var BODY = 'M38 300 C34 120 56 44 100 44 C144 44 166 120 162 300 L146 282 L130 304 L115 282 L100 304 L85 282 L70 304 L54 282 Z';
+  function fp(d, col) { return '<path d="' + d + '" fill="' + col + '" stroke="' + darker(col, .62) + '" stroke-width="3" stroke-linejoin="round"/>'; }
+  function ol(d, col, w) { return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"/>'; }
+  var g = '<defs><clipPath id="c' + id + '"><path d="' + BODY + '"/></clipPath></defs>';
+  g += fp(BODY, lk.color);
+  var hasS = lk.shirt !== 'none', hasJ = lk.jacket !== 'none', hasT = lk.tie !== 'none';
+  if (hasS) g += '<g clip-path="url(#c' + id + ')">' + fp('M20 160 H180 V320 H20 Z', lk.shirt) + '</g>';
+  if (hasJ) g += '<g clip-path="url(#c' + id + ')">' + fp('M20 150 H180 V320 H20 Z', lk.jacket) + fp('M90 150 L100 236 L110 150 Z', hasS ? lk.shirt : '#f4f4f4') + '</g>';
+  if (hasT) g += fp('M92 150 L108 150 L104 166 L96 166 Z', lk.tie) + fp('M95 166 L105 166 L111 226 L100 238 L89 226 Z', lk.tie);
+  if (lk.neck === 'chain') g += ol('M76 150 Q100 182 124 150', '#f2c230', 5);
+  g += '<ellipse cx="82" cy="100" rx="8" ry="12" fill="#111"/><ellipse cx="118" cy="100" rx="8" ry="12" fill="#111"/>';
+  if (lk.glasses === 'sun') g += '<path d="M64 90 H98 V108 Q98 116 90 116 H72 Q64 116 64 108 Z M102 90 H136 V108 Q136 116 128 116 H110 Q102 116 102 108 Z" fill="#111"/>';
+  if (lk.glasses === 'round') g += '<circle cx="82" cy="100" r="15" fill="rgba(255,255,255,.28)" stroke="#111" stroke-width="3.5"/><circle cx="118" cy="100" r="15" fill="rgba(255,255,255,.28)" stroke="#111" stroke-width="3.5"/>';
+  if (lk.glasses === 'square') g += '<rect x="66" y="87" width="32" height="26" rx="4" fill="rgba(255,255,255,.28)" stroke="#111" stroke-width="3.5"/><rect x="102" y="87" width="32" height="26" rx="4" fill="rgba(255,255,255,.28)" stroke="#111" stroke-width="3.5"/>';
+  if (lk.mask === 'on') g += '<path d="M66 116 Q100 104 134 116 V146 Q100 168 66 146 Z" fill="#cfe8ff" stroke="#7a9bbd" stroke-width="3"/>';
+  if (lk.beard === 'beard') g += '<path d="M68 118 Q100 190 132 118 Q100 142 68 118 Z" fill="#3a2a1a"/>';
+  if (lk.beard === 'long') g += '<path d="M66 116 Q100 250 134 116 Q100 144 66 116 Z" fill="#3a2a1a"/>';
+  if (lk.beard === 'goatee') g += '<path d="M88 144 Q100 176 112 144 Q100 150 88 144 Z" fill="#3a2a1a"/>';
+  if (lk.beard === 'mustache' || lk.beard === 'beard' || lk.beard === 'long') g += '<path d="M76 122 Q88 112 100 120 Q112 112 124 122 Q112 132 100 126 Q88 132 76 122 Z" fill="#3a2a1a"/>';
+  if (lk.extra === 'headphones') g += ol('M46 104 Q46 30 100 30 Q154 30 154 104', '#222', 8) + '<rect x="36" y="88" width="20" height="38" rx="9" fill="#e0574a" stroke="#222" stroke-width="3.5"/><rect x="144" y="88" width="20" height="38" rx="9" fill="#e0574a" stroke="#222" stroke-width="3.5"/>';
+  if (lk.extra === 'halo') g += '<ellipse cx="100" cy="26" rx="34" ry="9" fill="none" stroke="#ffd34d" stroke-width="7"/>';
+  if (lk.extra === 'horns') g += '<path d="M62 66 Q44 36 64 16 Q64 46 82 58 Z M138 66 Q156 36 136 16 Q136 46 118 58 Z" fill="#c0392b" stroke="#6b1a12" stroke-width="3"/>';
+  if (lk.extra === 'flower') g += '<g transform="translate(130 58)">' + [0, 72, 144, 216, 288].map(function (r) { return '<ellipse cx="0" cy="-9" rx="6.5" ry="9" fill="#ff8fb1" stroke="#b84a6e" stroke-width="1.5" transform="rotate(' + r + ')"/>'; }).join('') + '<circle r="5" fill="#ffd34d"/></g>';
+  if (lk.extra === 'bow') g += '<path d="M100 58 L72 42 V74 Z M100 58 L128 42 V74 Z" fill="#ff5f8f" stroke="#a02050" stroke-width="3"/><circle cx="100" cy="58" r="6" fill="#ff5f8f" stroke="#a02050" stroke-width="3"/>';
+  if (lk.extra === 'antenna') g += ol('M100 48 L100 8', '#444', 4) + '<circle cx="100" cy="8" r="8" fill="#e0574a" stroke="#6b1a12" stroke-width="3"/>';
+  if (lk.hat === 'cap') g += fp('M64 66 Q100 14 136 66 Z', '#4a7fe0') + fp('M120 58 H166 Q166 68 156 68 H120 Z', '#2f5fb8');
+  if (lk.hat === 'top') g += fp('M78 56 V-6 H122 V56 Z', '#222') + '<rect x="78" y="38" width="44" height="9" fill="#e0574a"/>' + fp('M58 54 H142 Q142 64 132 64 H68 Q58 64 58 54 Z', '#222');
+  if (lk.hat === 'beanie') g += fp('M64 68 Q100 4 136 68 Z', '#e0574a') + '<rect x="62" y="58" width="76" height="14" rx="6" fill="#b83a30" stroke="#6b1a12" stroke-width="2.5"/><circle cx="100" cy="8" r="9" fill="#fff" stroke="#bbb" stroke-width="2"/>';
+  if (lk.hat === 'crown') g += fp('M66 66 L70 22 L86 44 L100 14 L114 44 L130 22 L134 66 Z', '#ffc226') + '<circle cx="100" cy="42" r="5" fill="#e0574a"/>';
+  if (lk.hat === 'wizard') g += fp('M56 66 H144 Q144 60 130 58 L112 -14 Q106 -22 98 -12 L70 58 Q56 60 56 66 Z', '#6b4fa0');
+  if (lk.hat === 'party') g += fp('M72 62 L100 0 L128 62 Z', '#ff8fb1') + '<circle cx="100" cy="0" r="7" fill="#ffd34d"/>';
+  // نقص الصورة على الوجه فقط
+  return '<svg viewBox="35 -28 130 190" aria-hidden="true">' + g + '</svg>';
+}
+
+// ===== قائمة اللاعبين =====
+var myId = 'p' + Math.random().toString(36).slice(2, 9);
+var players = {};
+players[myId] = { id: myId, name: myName, look: look, score: 0 };
+
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function renderPlayers() {
+  var box = document.getElementById('plist'); box.innerHTML = '';
+  Object.keys(players).forEach(function (id, i) {
+    var p = players[id], d = document.createElement('div');
+    d.className = 'pl' + (id === myId ? ' me' : '');
+    d.innerHTML = '<div class="face">' + faceSVG(p.look, i) + '</div><div class="nm">' + esc(p.name) + '</div><div class="sc">' + p.score + '</div>';
+    box.appendChild(d);
+  });
+}
+renderPlayers();
+
+// مزامنة بين التبويبات على نفس الجهاز (للتجربة). للعب أونلاين حقيقي اربط addPlayer/removePlayer بالسيرفر.
+function addPlayer(p) { players[p.id] = p; renderPlayers(); }
+function removePlayer(id) { delete players[id]; renderPlayers(); }
+if ('BroadcastChannel' in window) {
+  var bc = new BroadcastChannel('draw-' + roomCode);
+  var me = function () { return players[myId]; };
+  bc.onmessage = function (e) {
+    var m = e.data;
+    if (m.t === 'hello') { addPlayer(m.p); bc.postMessage({ t: 'here', p: me() }); }
+    else if (m.t === 'here') addPlayer(m.p);
+    else if (m.t === 'bye') removePlayer(m.id);
+    else if (m.t === 'line') drawSeg(m.a, m.b, m.c, m.w, true);
+    else if (m.t === 'clear') clearBoard(true);
+    else if (m.t === 'word') setWord(m.w, true);
+  };
+  bc.postMessage({ t: 'hello', p: me() });
+  window.addEventListener('pagehide', function () { bc.postMessage({ t: 'bye', id: myId }); });
+}
+function send(m) { if (typeof bc !== 'undefined') bc.postMessage(m); }
+
+// ===== الرسم =====
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var COLORS = ['#222222', '#e0574a', '#4a7fe0', '#2f9e6b', '#f2c230', '#7b4fd6', '#ff8fb1', '#9a5a2c'];
+var color = COLORS[0], erasing = false, drawing = false, last = null;
+function clearBoard(silent) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); if (!silent) send({ t: 'clear' }); }
+clearBoard(true);
+function drawSeg(a, b, c, w, remote) {
+  ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  if (!remote) send({ t: 'line', a: a, b: b, c: c, w: w });
+}
+function pos(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
+cv.addEventListener('pointerdown', function (e) { drawing = true; cv.setPointerCapture(e.pointerId); last = pos(e); drawSeg(last, { x: last.x + 0.1, y: last.y }, erasing ? '#fff' : color, +document.getElementById('size').value); });
+cv.addEventListener('pointermove', function (e) { if (!drawing) return; var p = pos(e); drawSeg(last, p, erasing ? '#fff' : color, +document.getElementById('size').value); last = p; });
+['pointerup', 'pointercancel'].forEach(function (n) { cv.addEventListener(n, function () { drawing = false; }); });
+
+var colsBox = document.getElementById('cols');
+COLORS.forEach(function (c, i) {
+  var b = document.createElement('button'); b.className = 'sw' + (i === 0 ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', c);
+  b.onclick = function () { color = c; erasing = false; document.querySelectorAll('.sw').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); };
+  colsBox.appendChild(b);
+});
+document.getElementById('eraser').onclick = function () { erasing = true; document.querySelectorAll('.sw').forEach(function (x) { x.classList.remove('on'); }); };
+document.getElementById('clear').onclick = function () { clearBoard(false); };
+
+// ===== الكلمة =====
+var WORDS = ['قهوة', 'جمل', 'سيارة', 'بيت', 'شمس', 'طيارة', 'سمكة', 'نخلة', 'ساعة', 'كرة', 'قمر', 'كتاب', 'تفاحة', 'مفتاح', 'دجاجة', 'جوال'];
+function setWord(w, remote) { document.getElementById('word').textContent = w; if (!remote) send({ t: 'word', w: w }); }
+document.getElementById('nextw').onclick = function () { setWord(WORDS[Math.floor(Math.random() * WORDS.length)]); clearBoard(false); };
+setWord(WORDS[Math.floor(Math.random() * WORDS.length)], true);
+</script>
+</body>
+</html>
