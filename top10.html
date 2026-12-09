@@ -70,7 +70,8 @@ input { width:100%; min-width:0; font:700 22px "Cairo",Tahoma,sans-serif; color:
 
 <section class="view" id="v-code">
   <div class="card">
-    <button class="big" id="create">إنشاء غرفة</button>
+    <button class="big" id="create-1v1">إنشاء غرفة 1v1<small>لاعبين، والمقدم اختياري</small></button>
+    <button class="big" id="create-2v2">إنشاء غرفة 2v2<small>مقدم وفريقين</small></button>
     <p>أو ادخل بكود</p>
     <input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters">
     <button id="join">دخول الغرفة</button>
@@ -113,7 +114,12 @@ input { width:100%; min-width:0; font:700 22px "Cairo",Tahoma,sans-serif; color:
 <script src="/socket.io/socket.io.js"></script>
 <script>
 var $ = function (id) { return document.getElementById(id); };
-var socket = io('/top10');
+// لو مكتبة الاتصال ما تحمّلت نعلّم المستخدم بدل ما تعلق الصفحة
+if (!window.io) {
+  $('toast').textContent = 'السيرفر مو شغال: افتح اللعبة من رابط السيرفر';
+  $('toast').classList.add('show');
+}
+var socket = window.io ? io('/top10') : { on: function () {}, emit: function () {} };
 var state = null, picked = null, toastTimer;
 var NAMES = { red: 'الأحمر', blue: 'الأزرق', solo: 'نقاطك' };
 
@@ -146,17 +152,24 @@ function myName() {
 try { $('name').value = localStorage.getItem('playerName') || ''; } catch (e) {}
 
 $('home').onclick = function () { location.href = '/'; };
-$('solo').onclick = function () { socket.emit('solo', myName()); };
+// ما نرسل شي وإحنا مو متصلين
+function ask(ev, data) {
+  if (!socket.connected) { toast('ما فيه اتصال بالسيرفر، انتظر شوي'); return; }
+  socket.emit(ev, data);
+}
+$('solo').onclick = function () { ask('solo', myName()); };
 $('group').onclick = function () {
   if (!myName()) { toast('اكتب اسمك أول'); $('name').focus(); return; }
   show('code');
 };
 $('back').onclick = function () { show('type'); };
-$('create').onclick = function () { socket.emit('create', myName()); };
+['1v1', '2v2'].forEach(function (m) {
+  $('create-' + m).onclick = function () { ask('create', { name: myName(), mode: m }); };
+});
 $('join').onclick = function () {
   var code = $('code').value.trim().toUpperCase();
   if (code.length !== 4) return toast('الكود 4 حروف');
-  socket.emit('join', { code: code, name: myName() });
+  ask('join', { code: code, name: myName() });
 };
 $('start').onclick = function () { socket.emit('start'); };
 document.querySelectorAll('.leave').forEach(function (b) {
@@ -195,7 +208,7 @@ function renderLobby() {
 }
 
 function renderGame() {
-  var host = state.me.seat === 'host', solo = state.solo;
+  var host = state.me.seat === 'host', solo = state.solo, boss = state.me.boss;
   var myTurn = !state.over && state.me.seat.indexOf(state.turn) === 0;
 
   $('score').replaceChildren.apply($('score'), (solo ? ['solo'] : ['red', 'blue']).map(function (t) {
@@ -225,10 +238,10 @@ function renderGame() {
 
   var c = [];
   var send = function (ev) { return function () { socket.emit(ev); }; };
-  if (state.over && (host || solo)) c.push(btn('السؤال التالي', send('next')));
+  if (state.over && boss) c.push(btn('السؤال التالي', send('next')));
   if (!state.over && host) c.push(btn('❌ خطأ', send('strike')), btn('بدّل الدور', send('pass')));
-  if (!state.over && (host || solo)) c.push(btn('اكشف الكل', send('end-round')));
-  if (host) c.push(btn('رجوع للفرق', send('lobby')));
+  if (!state.over && boss) c.push(btn('اكشف الكل', send('end-round')));
+  if (boss && !solo) c.push(btn('رجوع للفرق', send('lobby')));
   $('controls').replaceChildren.apply($('controls'), c);
 }
 
@@ -250,6 +263,9 @@ socket.on('state', function (s) {
   else { show('lobby'); renderLobby(); }
 });
 socket.on('msg', toast);
+socket.on('connect_error', function (err) {
+  toast(err && err.message === 'Invalid namespace' ? 'توب 10 مو مربوط في server.js' : 'ما قدرنا نتصل بالسيرفر');
+});
 socket.on('closed', function () { state = null; show('type'); toast('صاحب الغرفة طلع، انحذفت الغرفة'); });
 socket.on('disconnect', function () { state = null; show('type'); toast('انقطع الاتصال'); });
 </script>
