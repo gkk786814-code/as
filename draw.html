@@ -93,6 +93,10 @@ canvas.can { cursor:crosshair; }
 .tl.on { background:#ffd34d; box-shadow:0 0 0 3px #fff; }
 .tl svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .tl svg .f { fill:currentColor; }
+#hist { display:flex; gap:6px; }
+.tl:disabled { opacity:.4; cursor:default; }
+.tl:disabled:hover { background:#fff8ee; }
+#clear { color:#b3261e; }
 #cols { display:grid; grid-template-columns:repeat(4,24px); gap:8px; justify-content:center; padding:6px 2px; }
 .sw { position:relative; width:24px; height:24px; padding:0; border-radius:50%; border:2px solid var(--ink); cursor:pointer; transition:transform .12s; }
 .sw.on { transform:scale(1.4); z-index:2; box-shadow:0 0 0 2px #fff, 0 3px 6px rgba(0,0,0,.45); }
@@ -117,7 +121,7 @@ input[type=range] { width:100px; accent-color:var(--dark); }
   #side { width:128px; padding:8px 6px; } .pl { padding:4px; gap:6px; } .pl .face { width:38px; height:38px; } .pl .nm { font-size:14px; } .pl .sc { font-size:12px; } #side h3 { font-size:20px; }
   #word { font-size:26px; } .tag { font-size:14px; padding:2px 8px; } #chat { height:130px; } #msgs { font-size:15px; }
   #ovbox { padding:14px 16px; } #ovbox h2 { font-size:28px; } #ovbox p { font-size:17px; } .wopt { font-size:30px; padding:6px 22px; }
-  #stage { gap:6px; } #tools { width:92px; padding:6px 4px; gap:8px; }
+  #stage { gap:6px; } #hist { gap:5px; } #tools { width:92px; padding:6px 4px; gap:8px; }
   .tl { width:34px; height:34px; border-radius:10px; } .tl svg { width:22px; height:22px; }
   #cols { grid-template-columns:repeat(3,20px); gap:7px; } .sw { width:20px; height:20px; } .sw.custom::after { inset:4px; }
   input[type=range] { width:74px; }
@@ -136,10 +140,14 @@ input[type=range] { width:100px; accent-color:var(--dark); }
     </div>
     <div id="stage">
       <div id="tools">
+        <div id="hist">
+          <button class="tl" id="undo" title="رجوع (Ctrl+Z)" aria-label="رجوع"></button>
+          <button class="tl" id="redo" title="تقديم (Ctrl+Y)" aria-label="تقديم"></button>
+        </div>
         <div id="tbox"></div>
         <div id="cols"></div>
         <input type="range" id="size" min="2" max="40" value="8" aria-label="حجم الفرشاة" title="حجم الفرشاة">
-        <button class="tl" id="clear" title="مسح الكل" aria-label="مسح الكل"></button>
+        <button class="tl" id="clear" title="حذف كل شيء وإعادة من الصفر" aria-label="حذف كل شيء"></button>
       </div>
       <div id="cwrap">
         <canvas id="cv" width="1000" height="640"></canvas>
@@ -285,6 +293,8 @@ var IC = {
   circf:'<circle cx="12" cy="12" r="8" class="f"/>',
   fill:'<path d="M5.5 12.5L11 7l6 6-5.5 5.5a2 2 0 0 1-2.8 0L5.5 15.3a2 2 0 0 1 0-2.8z"/><path d="M11 7L8.5 4.5"/><path d="M19 14.5c1.2 1.7 1.8 2.8 1.8 3.5a1.8 1.8 0 0 1-3.6 0c0-.7.6-1.8 1.8-3.5z" class="f"/>',
   eraser:'<path d="M3.5 15.5l9-9a2 2 0 0 1 2.8 0l4.2 4.2a2 2 0 0 1 0 2.8L13 19.5H8z"/><path d="M8 19.5h12"/><path d="M9 10.5l5.5 5.5"/>',
+  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   clear:'<path d="M5 7h14"/><path d="M9 7V4.5h6V7"/><path d="M7 7l1 13h8l1-13"/><path d="M10 11v6M14 11v6"/>',
   crown:'<path d="M3 18L2 8l5 4 5-7 5 7 5-4-1 10z" class="f"/>',
   bot:'<rect x="5" y="8" width="14" height="10" rx="2.5"/><circle cx="9.5" cy="13" r="1.3" class="f"/><circle cx="14.5" cy="13" r="1.3" class="f"/><path d="M12 8V5"/>',
@@ -314,6 +324,7 @@ if (bc) bc.onmessage = function (e) {
     case 'state':
       if (isHost) break;
       S = m.S; players = m.players; joined = true;
+      if (S.phase === 'choose' || S.phase === 'lobby' || S.phase === 'end') resetHist();
       if (!(S.phase === 'choose' && amDrawer())) myOpts = [];
       if (S.phase === 'lobby' || S.phase === 'end') myWord = '';
       render();
@@ -325,6 +336,7 @@ if (bc) bc.onmessage = function (e) {
     case 'chat': addChat(m.c); break;
     case 'reveal': revealWord = m.word; break;
     case 'strokes': (m.list || []).forEach(applyOp); break;
+    case 'replay': clearBoard(true); (m.list || []).forEach(applyOp); if (isHost) strokes = (m.list || []).slice(); break;
     case 'line': case 'shape': case 'fill':
       applyOp(m); if (isHost) strokes.push(m); break;
     case 'clear': clearBoard(true); if (isHost) strokes = []; break;
@@ -363,7 +375,7 @@ function startGame() {
 function nextTurn() {
   turnToken++;
   S.turn++; S.guessed = {}; secret = ''; revealWord = ''; myWord = ''; myOpts = [];
-  strokes = []; clearBoard(false);
+  strokes = []; resetHist(); clearBoard(false);
   if (S.turn >= S.order.length) { S.phase = 'end'; S.drawerId = null; S.deadline = 0; sync(); return; }
   S.drawerId = S.order[S.turn];
   hostOpts = pickTwo();
@@ -508,7 +520,7 @@ clearBoard(true);
 function drawSeg(a, b, c, w, remote) {
   ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  if (!remote) { var m = { t:'line', a:a, b:b, c:c, w:w }; send(m); if (isHost && strokes.length < 30000) strokes.push(m); }
+  if (!remote) { var m = { t:'line', a:a, b:b, c:c, w:w }; send(m); if (isHost && strokes.length < 30000) strokes.push(m); if (cur) cur.push(m); }
 }
 // أشكال: خط مستقيم / مربع / دائرة (فاضي أو ممتلئ)
 function drawShape(k, a, b, c, w) {
@@ -545,8 +557,12 @@ function applyOp(m) {
   if (m.t === 'line') drawSeg(m.a, m.b, m.c, m.w, true);
   else if (m.t === 'shape') drawShape(m.k, m.a, m.b, m.c, m.w);
   else if (m.t === 'fill') floodFill(m.a.x, m.a.y, m.c);
+  else if (m.t === 'clear') clearBoard(true);
 }
-function record(m) { send(m); if (isHost && strokes.length < 30000) strokes.push(m); }
+function record(m) {
+  send(m); if (isHost && strokes.length < 30000) strokes.push(m);
+  if (amDrawer()) { acts.push([m]); redo = []; updateHist(); }
+}
 
 function pos(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
 function sz() { return +document.getElementById('size').value; }
@@ -563,6 +579,7 @@ cv.addEventListener('pointerdown', function (e) {
   }
   drawing = true; cv.setPointerCapture(e.pointerId); last = p; start = p;
   if (isShape(tool)) { snapCtx.drawImage(cv, 0, 0); return; }
+  cur = [];
   drawSeg(p, { x:p.x + 0.1, y:p.y }, tool === 'eraser' ? '#fff' : color, sz());
 });
 cv.addEventListener('pointermove', function (e) {
@@ -573,13 +590,37 @@ cv.addEventListener('pointermove', function (e) {
 });
 cv.addEventListener('pointerup', function (e) {
   if (!drawing) return; drawing = false;
+  if (cur) { if (cur.length) { acts.push(cur); redo = []; } cur = null; updateHist(); }
   if (isShape(tool) && canDraw()) {
     var p = pos(e);
     ctx.drawImage(snap, 0, 0); drawShape(tool, start, p, color, sz());
     record({ t:'shape', k:tool, a:start, b:p, c:color, w:sz() });
   }
 });
-cv.addEventListener('pointercancel', function () { if (drawing && isShape(tool)) ctx.drawImage(snap, 0, 0); drawing = false; });
+cv.addEventListener('pointercancel', function () { if (drawing && isShape(tool)) ctx.drawImage(snap, 0, 0); drawing = false; if (cur) { if (cur.length) { acts.push(cur); redo = []; } cur = null; updateHist(); } });
+
+// ===== رجوع / تقديم =====
+var acts = [], redo = [], cur = null;
+var undoBtn = document.getElementById('undo'), redoBtn = document.getElementById('redo');
+undoBtn.innerHTML = icon('undo'); redoBtn.innerHTML = icon('redo');
+function updateHist() { undoBtn.disabled = !acts.length; redoBtn.disabled = !redo.length; }
+function resetHist() { acts = []; redo = []; cur = null; updateHist(); }
+function replayAll() {
+  var list = [].concat.apply([], acts);
+  clearBoard(true); list.forEach(applyOp);
+  if (isHost) strokes = list.slice();
+  send({ t:'replay', list:list }); updateHist();
+}
+function undoAct() { if (!canDraw() || !acts.length) return; redo.push(acts.pop()); replayAll(); }
+function redoAct() { if (!canDraw() || !redo.length) return; acts.push(redo.pop()); replayAll(); }
+undoBtn.onclick = undoAct; redoBtn.onclick = redoAct;
+document.addEventListener('keydown', function (e) {
+  if (!(e.ctrlKey || e.metaKey) || !canDraw()) return;
+  var k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoAct(); }
+  else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redoAct(); }
+});
+updateHist();
 
 // أدوات
 var tbox = document.getElementById('tbox');
@@ -611,7 +652,7 @@ function useCustom() { color = ci.value; cust.style.setProperty('--cc', ci.value
 ci.addEventListener('input', useCustom); ci.addEventListener('click', useCustom);
 colsBox.appendChild(cust);
 document.getElementById('clear').innerHTML = icon('clear');
-document.getElementById('clear').onclick = function () { if (canDraw()) { clearBoard(false); if (isHost) strokes = []; } };
+document.getElementById('clear').onclick = function () { if (canDraw()) { clearBoard(false); if (isHost) strokes = []; acts.push([{ t:'clear' }]); redo = []; updateHist(); } };
 
 // ================= الشات =================
 var msgsBox = document.getElementById('msgs'), cin = document.getElementById('cin'), csend = document.getElementById('csend');
